@@ -865,8 +865,25 @@
         state.torchSupported = false;
       }
 
+      function clearSceneOverlays() {
+        state.measurements = [];
+        state.calibLine = null;
+        state.selectedId = null;
+        state.drawing = null;
+        state.dragging = null;
+        state.history = [];
+        if (btnUndo) btnUndo.disabled = true;
+      }
+
       async function startCamera() {
         stopCameraStream();
+        clearSceneOverlays();
+        state.img = null;
+        state.isDemoImage = false;
+        state.frozenFrame = false;
+        state.isLiveCamera = false;
+        updateSidebar();
+        renderAll();
         uploadOverlay.classList.add("hidden");
         cameraErrorOverlay.classList.add("hidden");
         cameraControls.classList.add("hidden");
@@ -969,9 +986,12 @@
 
       function resumeCamera() {
         if (!state.stream) { startCamera(); return; }
+        clearSceneOverlays();
         state.frozenFrame = false;
         state.isLiveCamera = true;
+        state.isDemoImage = false;
         state.img = null;
+        updateSidebar();
         document.getElementById("btn-cam-capture").classList.remove("hidden");
         document.getElementById("btn-cam-resume").classList.add("hidden");
         setStatus("الكاميرا المباشرة نشطة", "bg-red-500 live-dot");
@@ -1322,7 +1342,9 @@
           ctx.restore();
         }
 
-        renderOverlaysOnContext(ctx, imgToCss, 1, true);
+        if (!(state.isLiveCamera && !state.frozenFrame)) {
+          renderOverlaysOnContext(ctx, imgToCss, 1, true);
+        }
 
         // Magnifying loupe when actively drawing or dragging
         if (src && (state.drawing || state.dragging) && state.pointerImg && state.pointerCss) {
@@ -1676,6 +1698,11 @@
           cameraLevelBadge.classList.add("hidden");
           cameraErrorOverlay.classList.add("hidden");
           if (!state.img || state.isDemoImage) {
+            clearSceneOverlays();
+            state.img = null;
+            state.isDemoImage = false;
+            updateSidebar();
+            renderAll();
             uploadOverlay.classList.remove("hidden");
             setStatus("بانتظار رفع صورة", "bg-amber-400");
           } else {

@@ -53,11 +53,35 @@
       overscroll-behavior: none;
     }
     .tabular-nums { font-variant-numeric: tabular-nums; }
-    #measure-canvas {
+    #measure-canvas,
+    #stage-wrapper {
       touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      -webkit-user-drag: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    #measure-canvas {
       cursor: crosshair;
       display: block;
     }
+    header, nav, button, .tool-btn, .label-chip, .step-chip, .mode-tab, .mode-tab-mob {
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+    input, select, textarea {
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    #export-preview-img {
+      -webkit-touch-callout: default;
+      user-select: auto;
+      -webkit-user-select: auto;
+    }
+    ::selection { background: transparent; }
+    input::selection, textarea::selection { background: rgba(217, 119, 6, 0.25); }
     .canvas-stage {
       background:
         radial-gradient(circle at 20% 20%, color-mix(in srgb, var(--primary) 6%, transparent), transparent 55%),
@@ -215,7 +239,7 @@
             <input id="photo-input" type="file" accept="image/*" capture="environment" class="hidden" />
 
             <!-- Main Interactive Canvas -->
-            <canvas id="measure-canvas" class="w-full h-full"></canvas>
+            <canvas id="measure-canvas" draggable="false" class="w-full h-full select-none"></canvas>
 
             <!-- Status Chip (top right inside stage) -->
             <div id="stage-status" class="pointer-events-none absolute top-3 right-3 z-10 flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-black/65 text-white backdrop-blur-sm border border-white/15">
@@ -1302,7 +1326,7 @@
             const hCm = ppcm ? Math.abs(m.p2.y - m.p1.y) / ppcm : null;
 
             c.save();
-            c.fillStyle = m.color + "28";
+            c.fillStyle = m.color + "18";
             c.fillRect(x, y, rw, rh);
             c.strokeStyle = "rgba(0,0,0,0.45)";
             c.lineWidth = 4.5 * scaleFactor;
@@ -1332,7 +1356,7 @@
             const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y);
             const rw = Math.abs(b.x - a.x), rh = Math.abs(b.y - a.y);
             c.save();
-            c.fillStyle = col + "30";
+            c.fillStyle = col + "18";
             c.fillRect(x, y, rw, rh);
             c.strokeStyle = col;
             c.lineWidth = 2.5;
@@ -1447,6 +1471,9 @@
 
         if (state.tool === "select") {
           state.selectedId = null;
+          if (state.zoom > 1) {
+            state.dragging = { target: "pan", startX: cssPt.x, startY: cssPt.y, origPanX: state.panX, origPanY: state.panY };
+          }
           renderAll();
           updateSidebar();
           return;
@@ -1469,6 +1496,14 @@
         state.pointerImg = imgPt;
 
         if (state.dragging) {
+          if (state.dragging.target === "pan") {
+            const maxPanX = (state.canvasW * (state.zoom - 1)) / 2 + 80;
+            const maxPanY = (state.canvasH * (state.zoom - 1)) / 2 + 80;
+            state.panX = Math.max(-maxPanX, Math.min(maxPanX, state.dragging.origPanX + (cssPt.x - state.dragging.startX)));
+            state.panY = Math.max(-maxPanY, Math.min(maxPanY, state.dragging.origPanY + (cssPt.y - state.dragging.startY)));
+            renderAll();
+            return;
+          }
           if (state.dragging.target === "calib" && state.calibLine) {
             const other = state.dragging.handle === "p1" ? state.calibLine.p2 : state.calibLine.p1;
             const snapped = state.snap90 ? applySnap(other, imgPt) : imgPt;
@@ -1499,6 +1534,7 @@
       });
 
       function finishPointer(e) {
+        try { window.getSelection()?.removeAllRanges(); } catch (_) {}
         if (state.dragging) {
           state.dragging = null;
           renderAll();
@@ -2220,7 +2256,17 @@
 
       // Two-finger pinch-to-zoom on touch screens (iPhone)
       let pinchStartDist = 0, pinchStartZoom = 1, pinchMid = null, panStart = null;
+      // Block iOS Safari text selection, callout shading, and rubber-band scrolling on canvas
+      ["contextmenu", "selectstart", "dragstart"].forEach(evName => {
+        canvas.addEventListener(evName, (e) => e.preventDefault());
+        stageWrapper.addEventListener(evName, (e) => { if (!e.target.closest("input, select, textarea")) e.preventDefault(); });
+      });
+
       canvas.addEventListener("touchstart", (e) => {
+        if (state.img && !state.isLiveCamera) {
+          e.preventDefault();
+          try { window.getSelection()?.removeAllRanges(); } catch (_) {}
+        }
         if (e.touches.length === 2 && state.img) {
           state.drawing = null;
           state.dragging = null;
@@ -2234,7 +2280,7 @@
           };
           panStart = { x: state.panX, y: state.panY };
         }
-      }, { passive: true });
+      }, { passive: false });
       canvas.addEventListener("touchmove", (e) => {
         if (e.touches.length === 2 && state.img && pinchStartDist > 0) {
           e.preventDefault();

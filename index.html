@@ -156,7 +156,7 @@
             </div>
             <div id="step-chip-2" class="step-chip rounded-xl px-2 py-1.5 border border-[var(--card-border)] bg-[var(--card)] flex items-center justify-center gap-1 text-center font-semibold leading-tight">
               <span class="step-num w-4 h-4 rounded-full text-[10px] font-bold flex items-center justify-center shrink-0 bg-[var(--content)] border border-[var(--border)]">2</span>
-              <span class="truncate">حدّد المرجع</span>
+              <span class="truncate">اختر البُعد</span>
             </div>
             <div id="step-chip-3" class="step-chip rounded-xl px-2 py-1.5 border border-[var(--card-border)] bg-[var(--card)] flex items-center justify-center gap-1 text-center font-semibold leading-tight">
               <span class="step-num w-4 h-4 rounded-full text-[10px] font-bold flex items-center justify-center shrink-0 bg-[var(--content)] border border-[var(--border)]">3</span>
@@ -289,9 +289,20 @@
             </div>
           </div>
 
+          <!-- Super Simple 1-Tap Distance Bar (No Calibration Needed!) -->
+          <div id="quick-dist-bar" class="hidden px-3 py-2 rounded-xl bg-[var(--card)] border border-[var(--primary)]/35 flex flex-wrap items-center justify-between gap-2 text-xs shadow-sm">
+            <span class="font-bold text-[var(--foreground)]">كم تبعد عن الشيء؟</span>
+            <div class="flex items-center gap-1.5">
+              <button type="button" data-qdist="1" class="qdist-btn tool-btn px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--content)] font-bold">1 م</button>
+              <button type="button" data-qdist="2" class="qdist-btn tool-btn px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--content)] font-bold">2 م</button>
+              <button type="button" data-qdist="3" class="qdist-btn tool-btn px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--content)] font-bold">3 م</button>
+              <button type="button" data-qdist="4" class="qdist-btn tool-btn px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--content)] font-bold">4 م</button>
+            </div>
+          </div>
+
           <!-- Non-overlapping Live Hint Bar -->
           <div id="stage-hint" class="px-3.5 py-2 rounded-xl bg-[var(--card)] border border-[var(--card-border)] text-xs text-[var(--muted-foreground)] flex items-center gap-2">
-            انقر أو اسحب نقطتين لقياس أي طول، أو اسحب الدوائر لتعديل القياسات الحالية
+            اسحب خطاً بإصبعك فوق الشيء مباشرة ليظهر لك الطول فوراً
           </div>
 
           <!-- Action Bar under Canvas -->
@@ -453,9 +464,9 @@
             <div class="space-y-1">
               <div class="flex items-center justify-between text-xs">
                 <label for="fov-distance">المسافة عن الحائط (متر)</label>
-                <span id="fov-distance-val" class="font-mono tabular-nums font-bold text-[var(--primary)]">2.5 م</span>
+                <span id="fov-distance-val" class="font-mono tabular-nums font-bold text-[var(--primary)]">2.0 م</span>
               </div>
-              <input id="fov-distance" type="range" min="0.3" max="15" step="0.1" value="2.5" class="w-full accent-[var(--primary)]" />
+              <input id="fov-distance" type="range" min="0.3" max="15" step="0.1" value="2.0" class="w-full accent-[var(--primary)]" />
             </div>
             <div class="space-y-1">
               <div class="flex items-center justify-between text-xs">
@@ -578,7 +589,7 @@
         calibMethod: "ref",   // ref | fov
         refLengthCm: 210,
         calibLine: null,      // { p1: {x,y}, p2: {x,y} } in image pixels
-        fovDistanceM: 2.5,
+        fovDistanceM: 2.0,
         fovDeg: 64,
 
         // Image / Video dimensions
@@ -974,10 +985,11 @@
           btnUndo.disabled = true;
           computeBaseTransform();
           updateSidebar();
-          setStatus("تم تثبيت الصورة — جاهزة للقياس", "bg-emerald-400");
-          stageHint.textContent = state.calibMethod === "ref"
-            ? "أولاً: اختر عنصراً مرجعياً واضغط (تحديد خط المعايرة)"
-            : "ارسم خطاً مباشرة للقياس وفق المسافة المحددة";
+          state.calibMethod = "fov";
+          setTool("line");
+          updateSidebar();
+          setStatus("تم تثبيت الصورة — اسحب فوق الشيء للقياس فوراً", "bg-emerald-400");
+          stageHint.textContent = "اسحب بإصبعك خطاً على الشيء مباشرة! (وعدّل البُعد بالأزرار أعلاه إن لزم)";
           updateStepGuide();
           renderAll();
         };
@@ -1031,10 +1043,11 @@
             cameraControls.classList.add("hidden");
             cameraLevelBadge.classList.add("hidden");
             computeBaseTransform();
-            setTool("calibrate");
+            state.calibMethod = "fov";
+            setTool("line");
             updateSidebar();
-            setStatus("صورة محمّلة — حدد خط المعايرة أولاً", "bg-amber-400");
-            stageHint.textContent = "اختر العنصر المرجعي من القائمة الجانبية ثم اسحب خطاً على طرفيه";
+            setStatus("صورة جاهزة — اسحب خطاً فوق الشيء مباشرة", "bg-emerald-400");
+            stageHint.textContent = "اسحب بإصبعك خطاً فوق أي شيء ليظهر القياس فوراً! (المعايرة اختيارية لدقة أعلى)";
             renderAll();
           };
           img.src = ev.target.result;
@@ -1551,7 +1564,7 @@
       function updateSidebar() {
         const ppcm = getPixelsPerCm();
         if (ppcm) {
-          calibBadge.textContent = state.calibMethod === "ref" ? "معاير ✓" : "تقديري (FOV)";
+          calibBadge.textContent = state.calibMethod === "ref" ? "معاير ✓" : `تلقائي (${state.fovDistanceM.toFixed(1)} م)`;
           calibBadge.className = "text-xs font-semibold px-2 py-0.5 rounded-md border " +
             (state.calibMethod === "ref"
               ? "bg-emerald-500/15 text-[var(--success)] border-emerald-500/30"
@@ -1574,6 +1587,17 @@
         // Measurement log list
         const allCount = state.measurements.length + state.tiltLogs.length;
         measureCountEl.textContent = allCount;
+        const qBar = document.getElementById("quick-dist-bar");
+        if (qBar) {
+          const showQ = state.calibMethod === "fov" && Boolean(state.img) && !state.isLiveCamera;
+          qBar.classList.toggle("hidden", !showQ);
+          document.querySelectorAll(".qdist-btn").forEach(btn => {
+            const val = parseFloat(btn.dataset.qdist);
+            const active = Math.abs(state.fovDistanceM - val) < 0.05;
+            btn.className = "qdist-btn tool-btn px-2.5 py-1 rounded-lg border text-xs font-bold " +
+              (active ? "bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]" : "border-[var(--border)] bg-[var(--content)] text-[var(--foreground)]");
+          });
+        }
         const mobBadge = document.getElementById("mob-measure-badge");
         if (mobBadge) mobBadge.textContent = `(${allCount})`;
         updateStepGuide();
@@ -1951,6 +1975,15 @@
         fovAngle.value = btn.dataset.fov;
         document.getElementById("fov-angle-val").textContent = `${state.fovDeg}°`;
         updateSidebar(); renderAll();
+      }));
+
+      document.querySelectorAll(".qdist-btn").forEach(btn => btn.addEventListener("click", () => {
+        state.calibMethod = "fov";
+        state.fovDistanceM = parseFloat(btn.dataset.qdist);
+        fovDist.value = state.fovDistanceM;
+        document.getElementById("fov-distance-val").textContent = `${state.fovDistanceM.toFixed(1)} م`;
+        updateSidebar(); renderAll();
+        showToast(`تم ضبط البُعد التقديري: ${state.fovDistanceM} متر`);
       }));
 
       // Label preset chips

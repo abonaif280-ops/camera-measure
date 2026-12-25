@@ -1,4 +1,4 @@
-const CACHE = "camera-measure-v4";
+const CACHE = "camera-measure-v5";
 const ASSETS = ["./", "./index.html", "./manifest.json", "./room-demo.jpg"];
 
 self.addEventListener("install", (e) => {

@@ -1,0 +1,1959 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>مقياس الكاميرا — قياس الأطوال والارتفاعات بدقة</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2714%27 fill=%27%23d97706%27/%3E%3Cpath d=%27M48 18 18 48l-6-6 30-30z%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%274%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E" />
+  <meta name="description" content="تطبيق ويب عربي يفتح الكاميرا لقياس ارتفاع الأبواب والحوائط وأطوال الطاولات والأثاث مع معايرة مرجعية دقيقة وحساب المساحات وقياس الارتفاع بزاوية الميل." />
+    <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#d97706" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --background: #f5f5f4;
+      --content: #fafaf9;
+      --card: #ffffff;
+      --card-border: #e7e5e4;
+      --border: #d6d3d1;
+      --foreground: #1c1917;
+      --muted-foreground: #57534e;
+      --primary: #d97706;
+      --primary-foreground: #ffffff;
+      --success: #059669;
+      --warning: #d97706;
+      --error: #dc2626;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: #0c0a09;
+        --content: #1c1917;
+        --card: #171514;
+        --card-border: #292524;
+        --border: #3f3a36;
+        --foreground: #f5f5f4;
+        --muted-foreground: #a8a29e;
+        --primary: #f59e0b;
+        --primary-foreground: #111827;
+        --success: #10b981;
+        --warning: #f59e0b;
+        --error: #ef4444;
+      }
+    }
+  </style>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: "Cairo", system-ui, -apple-system, "Segoe UI", "Tahoma", sans-serif;
+      overscroll-behavior: none;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    #measure-canvas {
+      touch-action: none;
+      cursor: crosshair;
+      display: block;
+    }
+    .canvas-stage {
+      background:
+        radial-gradient(circle at 20% 20%, color-mix(in srgb, var(--primary) 6%, transparent), transparent 55%),
+        color-mix(in srgb, var(--content) 88%, var(--background));
+    }
+    .tool-btn {
+      transition: transform 0.12s ease, background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+    .tool-btn:active { transform: scale(0.96); }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @keyframes pulse-ring {
+      0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--primary) 35%, transparent); }
+      50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--primary) 0%, transparent); }
+    }
+    .live-dot { animation: pulse-ring 1.8s infinite; }
+    input[type="range"] { cursor: pointer; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <div class="min-h-screen flex flex-col">
+
+    <!-- Header -->
+    <header class="border-b border-[var(--border)] bg-[var(--card)]/95 sticky top-0 z-30">
+      <div class="max-w-[1440px] mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center shrink-0 shadow-sm" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 7 7 21"/><path d="M21 7l-3-3-14 14 3 3Z"/>
+              <path d="m14 4 3 3"/><path d="m11 7 2 2"/><path d="m8 10 3 3"/><path d="m5 13 2 2"/>
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-sm sm:text-base font-bold leading-tight truncate">مقياس الكاميرا</h1>
+            <p class="text-xs text-[var(--muted-foreground)] leading-tight truncate">قياس الجدران، الأبواب، الطاولات والارتفاعات</p>
+          </div>
+        </div>
+
+        <!-- Mode Tabs -->
+        <nav aria-label="أوضاع القياس" class="flex items-center gap-1 overflow-x-auto no-scrollbar bg-[var(--content)] p-1 rounded-xl border border-[var(--card-border)] max-w-full">
+          <button id="mode-demo" type="button" data-mode="demo" class="mode-tab tool-btn px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap flex items-center gap-1.5">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg>
+            تجريبي
+          </button>
+          <button id="mode-camera" type="button" data-mode="camera" class="mode-tab tool-btn px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap flex items-center gap-1.5">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+            الكاميرا
+          </button>
+          <button id="mode-upload" type="button" data-mode="upload" class="mode-tab tool-btn px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap flex items-center gap-1.5">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            صورة
+          </button>
+          <button id="mode-tilt" type="button" data-mode="tilt" class="mode-tab tool-btn px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap flex items-center gap-1.5">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h16"/><path d="M4 20V4"/><path d="M4 20 18 6"/><path d="M10 20a6 6 0 0 0-1.76-4.24"/></svg>
+            الارتفاع بالزاوية
+          </button>
+        </nav>
+
+        <!-- Unit Switcher -->
+        <div class="flex items-center gap-1.5">
+          <label for="unit-select" class="text-xs text-[var(--muted-foreground)] hidden sm:inline">الوحدة:</label>
+          <select id="unit-select" class="text-xs font-semibold bg-[var(--content)] border border-[var(--border)] rounded-lg px-2.5 py-1.5 text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]">
+            <option value="cm">سم (cm)</option>
+            <option value="m">متر (m)</option>
+            <option value="mm">مم (mm)</option>
+            <option value="in">بوصة (in)</option>
+          </select>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 max-w-[1440px] w-full mx-auto p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_350px] gap-4 items-start">
+
+      <!-- Left/Primary Viewport Column -->
+      <section class="flex flex-col gap-3 min-w-0">
+
+        <!-- Standard Canvas Mode (Demo / Camera / Upload) -->
+        <div id="canvas-workspace" class="flex flex-col gap-2.5 min-w-0">
+
+          <!-- Canvas Toolbar -->
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-2 flex flex-wrap items-center justify-between gap-2 shadow-sm">
+            <div class="flex items-center gap-1 overflow-x-auto no-scrollbar">
+              <button id="tool-line" type="button" data-tool="line" class="canvas-tool-btn tool-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap flex items-center gap-1.5" title="ارسم خطاً لقياس الطول أو الارتفاع">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="5" r="2.5"/><line x1="7" y1="17" x2="17" y2="7"/></svg>
+                طول / ارتفاع
+              </button>
+              <button id="tool-rect" type="button" data-tool="rect" class="canvas-tool-btn tool-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap flex items-center gap-1.5" title="قِس العرض × الارتفاع والمساحة (م²)">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="5" width="16" height="14" rx="1.5"/><path d="M4 9h16"/></svg>
+                مساحة
+              </button>
+              <button id="tool-calibrate" type="button" data-tool="calibrate" class="canvas-tool-btn tool-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap flex items-center gap-1.5" title="حدد خطاً لعنصر معروف طوله لمعايرة القياس">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v4"/><path d="M12 18v4"/><path d="M4.93 4.93l2.83 2.83"/><path d="M16.24 16.24l2.83 2.83"/><path d="M2 12h4"/><path d="M18 12h4"/><circle cx="12" cy="12" r="3"/></svg>
+                معايرة
+              </button>
+              <button id="tool-select" type="button" data-tool="select" class="canvas-tool-btn tool-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap flex items-center gap-1.5" title="اسحب النقاط لتعديل أماكنها بدقة">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 3 7.07 16.97 2.51-7.39 7.39-2.51L3 3z"/></svg>
+                تحريك
+              </button>
+              <span class="w-px h-5 bg-[var(--border)] mx-0.5 shrink-0"></span>
+              <button id="btn-snap" type="button" class="tool-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap flex items-center gap-1 border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)]" title="محاذاة الخط أفقياً أو عمودياً بزاوية 90°">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h16V4"/><path d="M12 20v-4h4"/></svg>
+                محاذاة 90°
+              </button>
+            </div>
+
+            <div class="flex items-center gap-1">
+              <button id="btn-undo" type="button" class="tool-btn p-1.5 rounded-lg border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] disabled:opacity-40" title="تراجع" aria-label="تراجع">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
+              </button>
+              <button id="btn-zoom-out" type="button" class="tool-btn p-1.5 rounded-lg border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)]" title="تصغير" aria-label="تصغير">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
+              </button>
+              <span id="zoom-label" class="text-xs font-mono tabular-nums text-[var(--muted-foreground)] min-w-[38px] text-center">100%</span>
+              <button id="btn-zoom-in" type="button" class="tool-btn p-1.5 rounded-lg border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)]" title="تكبير" aria-label="تكبير">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
+              </button>
+              <button id="btn-zoom-reset" type="button" class="tool-btn px-2 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] text-xs font-semibold" title="إعادة ضبط التكبير">
+                ملاءمة
+              </button>
+            </div>
+          </div>
+
+          <!-- Interactive Canvas Container -->
+          <div id="stage-wrapper" class="canvas-stage relative rounded-2xl border border-[var(--border)] overflow-hidden shadow-sm min-h-[340px] sm:min-h-[480px] flex items-center justify-center">
+            <!-- Hidden video source for live camera -->
+            <video id="camera-video" autoplay playsinline muted class="hidden"></video>
+            <!-- Hidden file input -->
+            <input id="photo-input" type="file" accept="image/*" capture="environment" class="hidden" />
+
+            <!-- Main Interactive Canvas -->
+            <canvas id="measure-canvas" class="w-full h-full"></canvas>
+
+            <!-- Status Chip (top right inside stage) -->
+            <div id="stage-status" class="pointer-events-none absolute top-3 right-3 z-10 flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-black/65 text-white backdrop-blur-sm border border-white/15">
+              <span id="status-dot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+              <span id="status-text">مشهد تجريبي — معاير على الباب القياسي (210 سم)</span>
+            </div>
+
+
+
+            <!-- Camera Tilt / Level Indicator (shown during live camera) -->
+            <div id="camera-level-badge" class="hidden absolute top-3 left-3 z-10 px-2.5 py-1.5 rounded-xl bg-black/65 text-white backdrop-blur-sm border border-white/15 text-xs flex items-center gap-1.5">
+              <span id="level-indicator" class="w-2 h-2 rounded-full bg-amber-400"></span>
+              <span id="level-text" class="tabular-nums">مستوى الكاميرا</span>
+            </div>
+
+            <!-- Camera Action Bar (only shown in camera mode) -->
+            <div id="camera-controls" class="hidden absolute bottom-12 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 bg-black/70 backdrop-blur-md p-1.5 rounded-full border border-white/20">
+              <button id="btn-cam-capture" type="button" class="tool-btn px-4 py-2 rounded-full bg-amber-500 hover:bg-amber-400 text-neutral-950 text-xs font-bold flex items-center gap-1.5">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>
+                <span id="capture-label">التقاط وتثبيت</span>
+              </button>
+              <button id="btn-cam-resume" type="button" class="hidden tool-btn px-3.5 py-2 rounded-full bg-emerald-500 hover:bg-emerald-400 text-neutral-950 text-xs font-bold flex items-center gap-1.5">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="5 3 19 12 5 21 5 3" fill="currentColor"/></svg>
+                استئناف البث
+              </button>
+              <button id="btn-cam-switch" type="button" class="tool-btn p-2 rounded-full bg-white/15 hover:bg-white/25 text-white" title="تبديل الكاميرا (أمامية / خلفية)" aria-label="تبديل الكاميرا">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 19H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/><path d="M13 5h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-5"/><circle cx="12" cy="12" r="3"/><path d="m18 22-3-3 3-3"/><path d="m6 2 3 3-3 3"/></svg>
+              </button>
+              <button id="btn-cam-torch" type="button" class="hidden tool-btn p-2 rounded-full bg-white/15 hover:bg-white/25 text-white" title="الفلاش" aria-label="تشغيل الفلاش">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+              </button>
+              <button id="btn-cam-sensors" type="button" class="tool-btn px-2.5 py-2 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-semibold" title="تفعيل حساس التوازن ومستوى الميل">
+                التوازن
+              </button>
+            </div>
+
+            <!-- Upload Empty / Drop Overlay -->
+            <div id="upload-overlay" class="hidden absolute inset-0 z-20 flex flex-col items-center justify-center p-6 text-center bg-[var(--card)]/92 backdrop-blur-sm">
+              <div class="w-16 h-16 rounded-2xl bg-[var(--primary)]/15 text-[var(--primary)] flex items-center justify-center mb-3">
+                <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              </div>
+              <h2 class="text-base font-bold mb-1">ارفع صورة للقياس عليها</h2>
+              <p class="text-xs text-[var(--muted-foreground)] max-w-sm mb-4">
+                التقط صورة عمودية أمام الحائط أو الباب أو الطاولة، ويفضّل وجود بطاقة بنكية أو ورقة A4 أو باب قياسي في نفس المستوى للمعايرة الدقيقة.
+              </p>
+              <div class="flex flex-wrap items-center justify-center gap-2">
+                <button id="btn-trigger-upload" type="button" class="tool-btn px-4 py-2 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-bold">
+                  اختيار صورة أو التقاط
+                </button>
+                <button id="btn-upload-back-demo" type="button" class="tool-btn px-4 py-2 rounded-xl border border-[var(--border)] bg-[var(--content)] text-xs font-semibold">
+                  العودة للمشهد التجريبي
+                </button>
+              </div>
+            </div>
+
+            <!-- Camera Error Overlay -->
+            <div id="camera-error-overlay" class="hidden absolute inset-0 z-20 flex flex-col items-center justify-center p-6 text-center bg-[var(--card)]/95 backdrop-blur-sm">
+              <div class="w-14 h-14 rounded-2xl bg-[var(--warning)]/15 text-[var(--warning)] flex items-center justify-center mb-3">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><line x1="2" y1="2" x2="22" y2="22"/></svg>
+              </div>
+              <h2 class="text-base font-bold mb-1">تعذّر فتح الكاميرا مباشرة</h2>
+              <p id="camera-error-msg" class="text-xs text-[var(--muted-foreground)] max-w-md mb-4 leading-relaxed">
+                قد يكون المتصفح أو نافذة المعاينة تمنع الوصول إلى الكاميرا، أو لا توجد كاميرا متصلة. يمكنك رفع صورة من جهازك أو استخدام المشهد التجريبي الآن، كما يمكنك فتح ملف التطبيق عبر HTTPS على جوالك لتعمل الكاميرا مباشرة.
+              </p>
+              <div id="webxr-note" class="hidden mb-4 px-3 py-2 rounded-xl bg-[var(--content)] border border-[var(--card-border)] text-xs text-[var(--muted-foreground)]"></div>
+              <div class="flex flex-wrap items-center justify-center gap-2">
+                <button id="btn-retry-cam" type="button" class="tool-btn px-4 py-2 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-bold">إعادة المحاولة</button>
+                <button id="btn-err-upload" type="button" class="tool-btn px-4 py-2 rounded-xl border border-[var(--border)] bg-[var(--content)] text-xs font-semibold">رفع صورة من الجهاز</button>
+                <button id="btn-err-demo" type="button" class="tool-btn px-4 py-2 rounded-xl border border-[var(--border)] bg-[var(--content)] text-xs font-semibold">تجربة المشهد الجاهز</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Non-overlapping Live Hint Bar -->
+          <div id="stage-hint" class="px-3.5 py-2 rounded-xl bg-[var(--card)] border border-[var(--card-border)] text-xs text-[var(--muted-foreground)] flex items-center gap-2">
+            انقر أو اسحب نقطتين لقياس أي طول، أو اسحب الدوائر لتعديل القياسات الحالية
+          </div>
+
+          <!-- Action Bar under Canvas -->
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button id="btn-new-photo" type="button" class="tool-btn px-3 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--content)] font-semibold flex items-center gap-1.5">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                استبدال الصورة
+              </button>
+              <button id="btn-export-png" type="button" class="tool-btn px-3 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--content)] font-semibold flex items-center gap-1.5">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                حفظ الصورة بالقياسات
+              </button>
+              <button id="btn-copy-summary" type="button" class="tool-btn px-3 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--content)] font-semibold flex items-center gap-1.5">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                نسخ التقرير
+              </button>
+            </div>
+
+            <div class="flex items-center gap-2 text-[var(--muted-foreground)]">
+              <span id="webxr-chip" class="px-2.5 py-1 rounded-full bg-[var(--card)] border border-[var(--card-border)]">المقياس البصري النشط</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Height by Tilt / Clinometer Mode -->
+        <div id="tilt-workspace" class="hidden flex flex-col gap-3">
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-4 shadow-sm">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 class="text-base font-bold">قياس الارتفاع بزاوية الميل (بدون عنصر مرجعي)</h2>
+                <p class="text-xs text-[var(--muted-foreground)] mt-1">
+                  ممتاز لقياس ارتفاع الجدران، الأبواب، الواجهات أو الطاولات العالية بمعرفة المسافة بينك وبينها.
+                </p>
+              </div>
+              <button id="btn-tilt-sensor" type="button" class="tool-btn px-3.5 py-2 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-bold flex items-center gap-1.5">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="m16.24 7.76-2.12 6.36-6.36 2.12 2.12-6.36 6.36-2.12z"/></svg>
+                <span id="tilt-sensor-label">تفعيل حساس الهاتف</span>
+              </button>
+            </div>
+
+            <!-- Interactive SVG Trigonometry Preview -->
+            <div class="rounded-2xl bg-[var(--content)] border border-[var(--card-border)] p-3 sm:p-4">
+              <svg id="tilt-svg" style="direction: ltr;" viewBox="0 0 580 250" class="w-full h-auto max-h-[260px]" role="img" aria-label="رسم توضيحي لحساب الارتفاع بزاوية الميل"></svg>
+            </div>
+
+            <!-- Controls Grid -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div class="bg-[var(--content)] border border-[var(--card-border)] rounded-xl p-3 space-y-2">
+                <div class="flex items-center justify-between text-xs">
+                  <label for="tilt-dist" class="font-semibold">المسافة عن الجسم (م)</label>
+                  <span id="tilt-dist-val" class="font-mono tabular-nums font-bold text-[var(--primary)]">2.50 م</span>
+                </div>
+                <input id="tilt-dist" type="number" min="0.2" max="50" step="0.1" value="2.5" class="w-full px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-sm font-mono tabular-nums" />
+                <input id="tilt-dist-range" type="range" min="0.5" max="15" step="0.1" value="2.5" class="w-full accent-[var(--primary)]" />
+              </div>
+
+              <div class="bg-[var(--content)] border border-[var(--card-border)] rounded-xl p-3 space-y-2">
+                <div class="flex items-center justify-between text-xs">
+                  <label for="tilt-bottom" class="font-semibold">زاوية القاعدة (θ₁)</label>
+                  <span id="tilt-bottom-val" dir="ltr" class="font-mono tabular-nums font-bold">-28°</span>
+                </div>
+                <input id="tilt-bottom" type="range" min="-75" max="45" step="0.5" value="-28" class="w-full accent-[var(--warning)]" />
+                <button id="btn-lock-bottom" type="button" class="tool-btn w-full py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--background)] text-xs font-semibold">
+                  تثبيت زاوية القاعدة الحالية
+                </button>
+              </div>
+
+              <div class="bg-[var(--content)] border border-[var(--card-border)] rounded-xl p-3 space-y-2">
+                <div class="flex items-center justify-between text-xs">
+                  <label for="tilt-top" class="font-semibold">زاوية القمة (θ₂)</label>
+                  <span id="tilt-top-val" dir="ltr" class="font-mono tabular-nums font-bold">+18°</span>
+                </div>
+                <input id="tilt-top" type="range" min="-45" max="75" step="0.5" value="18" class="w-full accent-[var(--success)]" />
+                <button id="btn-lock-top" type="button" class="tool-btn w-full py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--background)] text-xs font-semibold">
+                  تثبيت زاوية القمة الحالية
+                </button>
+              </div>
+            </div>
+
+            <!-- Result Banner -->
+            <div class="rounded-2xl border border-[var(--card-border)] bg-[var(--background)] p-4 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p class="text-xs text-[var(--muted-foreground)]">الارتفاع المحسوب: <span class="font-mono" dir="ltr">H = D × |tan(θ₂) − tan(θ₁)|</span></p>
+                <div class="flex items-baseline gap-2 mt-1">
+                  <span id="tilt-result-main" class="text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-[var(--primary)]">214.2 سم</span>
+                  <span id="tilt-result-alt" class="text-xs font-mono tabular-nums text-[var(--muted-foreground)]">(2.14 م)</span>
+                </div>
+              </div>
+              <div class="flex items-center gap-2">
+                <input id="tilt-save-label" type="text" value="ارتفاع حائط" placeholder="اسم القياس" class="px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs w-32" />
+                <button id="btn-tilt-save" type="button" class="tool-btn px-4 py-2 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-bold">
+                  إضافة للسجل
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Sidebar Inspector -->
+      <aside class="flex flex-col gap-3 min-w-0">
+
+        <!-- Calibration Panel -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3.5 space-y-3 shadow-sm">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+              المعايرة (ضبط المقياس)
+            </h2>
+            <span id="calib-badge" class="text-xs font-mono tabular-nums px-2 py-0.5 rounded-md bg-[var(--content)] border border-[var(--card-border)] text-[var(--muted-foreground)]">جاهز</span>
+          </div>
+
+          <!-- Method Switch -->
+          <div class="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[var(--content)] border border-[var(--card-border)]">
+            <button id="cmethod-ref" type="button" class="cmethod-btn tool-btn py-1.5 rounded-lg text-xs font-semibold">عنصر مرجعي</button>
+            <button id="cmethod-fov" type="button" class="cmethod-btn tool-btn py-1.5 rounded-lg text-xs font-semibold">المسافة والعدسة</button>
+          </div>
+
+          <!-- Reference Object Calibration -->
+          <div id="calib-ref-panel" class="space-y-2.5">
+            <label for="ref-preset" class="block text-xs text-[var(--muted-foreground)]">اختر العنصر المرجعي في نفس مستوى الجسم:</label>
+            <select id="ref-preset" class="w-full text-xs font-semibold bg-[var(--content)] border border-[var(--border)] rounded-xl px-3 py-2 text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]">
+              <option value="210">باب داخلي قياسي — ارتفاع (210 سم)</option>
+              <option value="90">باب داخلي قياسي — عرض (90 سم)</option>
+              <option value="29.7">ورقة A4 — الطول (29.7 سم)</option>
+              <option value="21">ورقة A4 — العرض (21.0 سم)</option>
+              <option value="8.56">بطاقة بنكية / هوية — العرض (8.56 سم)</option>
+              <option value="5.4">بطاقة بنكية / هوية — الارتفاع (5.40 سم)</option>
+              <option value="16">ورقة 100 ريال سعودي — الطول (16.0 سم)</option>
+              <option value="2.5">عملة 2 ريال سعودي — القطر (2.50 سم)</option>
+              <option value="2.3">عملة 1 ريال سعودي — القطر (2.30 سم)</option>
+              <option value="custom">طول مخصص...</option>
+            </select>
+
+            <div class="flex items-center gap-2">
+              <label for="ref-length-cm" class="text-xs text-[var(--muted-foreground)] shrink-0">الطول الفعلي (سم):</label>
+              <input id="ref-length-cm" type="number" min="0.5" max="2000" step="0.1" value="210" class="w-full px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--content)] text-xs font-mono tabular-nums font-bold" />
+            </div>
+
+            <button id="btn-start-calib" type="button" class="tool-btn w-full py-2 rounded-xl border border-amber-500/50 bg-amber-500/15 text-[var(--foreground)] hover:bg-amber-500/25 text-xs font-bold flex items-center justify-center gap-1.5">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v8"/><path d="M8 12h8"/></svg>
+              تحديد خط المعايرة على الصورة
+            </button>
+          </div>
+
+          <!-- Distance & FOV Calibration -->
+          <div id="calib-fov-panel" class="hidden space-y-2.5">
+            <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+              تقدير سريع عند عدم وجود عنصر مرجعي: أدخل المسافة التقريبية بين الكاميرا والسطح (الحائط أو الباب).
+            </p>
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-xs">
+                <label for="fov-distance">المسافة عن الحائط (متر)</label>
+                <span id="fov-distance-val" class="font-mono tabular-nums font-bold text-[var(--primary)]">2.5 م</span>
+              </div>
+              <input id="fov-distance" type="range" min="0.3" max="15" step="0.1" value="2.5" class="w-full accent-[var(--primary)]" />
+            </div>
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-xs">
+                <label for="fov-angle">زاوية عدسة الكاميرا (FOV)</label>
+                <span id="fov-angle-val" class="font-mono tabular-nums font-bold">64°</span>
+              </div>
+              <input id="fov-angle" type="range" min="35" max="100" step="1" value="64" class="w-full accent-[var(--primary)]" />
+              <div class="flex gap-1 pt-0.5">
+                <button type="button" data-fov="78" class="fov-preset flex-1 py-1 rounded-lg text-xs border border-[var(--border)] bg-[var(--content)] hover:bg-[var(--background)]">واسعة 78°</button>
+                <button type="button" data-fov="64" class="fov-preset flex-1 py-1 rounded-lg text-xs border border-[var(--border)] bg-[var(--content)] hover:bg-[var(--background)]">قياسية 64°</button>
+                <button type="button" data-fov="42" class="fov-preset flex-1 py-1 rounded-lg text-xs border border-[var(--border)] bg-[var(--content)] hover:bg-[var(--background)]">تقريب 42°</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="text-xs text-[var(--muted-foreground)] bg-[var(--content)] rounded-xl p-2.5 border border-[var(--card-border)] flex items-center justify-between">
+            <span>دقة المقياس الحالية:</span>
+            <span id="scale-readout" class="font-mono tabular-nums font-semibold text-[var(--foreground)]">—</span>
+          </div>
+        </div>
+
+        <!-- Quick Label Presets -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3.5 space-y-2.5 shadow-sm">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold">تسمية القياس القادم</h2>
+            <span id="active-label-pill" class="text-xs font-semibold text-[var(--primary)]">ارتفاع طاولة</span>
+          </div>
+          <div id="label-chips" class="flex flex-wrap gap-1.5">
+            <button type="button" data-label="طول حائط" class="label-chip px-2.5 py-1 rounded-full text-xs border border-[var(--border)] bg-[var(--content)]">طول حائط</button>
+            <button type="button" data-label="ارتفاع حائط" class="label-chip px-2.5 py-1 rounded-full text-xs border border-[var(--border)] bg-[var(--content)]">ارتفاع حائط</button>
+            <button type="button" data-label="ارتفاع باب" class="label-chip px-2.5 py-1 rounded-full text-xs border border-[var(--border)] bg-[var(--content)]">ارتفاع باب</button>
+            <button type="button" data-label="عرض باب" class="label-chip px-2.5 py-1 rounded-full text-xs border border-[var(--border)] bg-[var(--content)]">عرض باب</button>
+            <button type="button" data-label="ارتفاع طاولة" class="label-chip px-2.5 py-1 rounded-full text-xs border border-[var(--border)] bg-[var(--content)]">ارتفاع طاولة</button>
+            <button type="button" data-label="عرض طاولة" class="label-chip px-2.5 py-1 rounded-full text-xs border border-[var(--border)] bg-[var(--content)]">عرض طاولة</button>
+            <button type="button" data-label="نافذة" class="label-chip px-2.5 py-1 rounded-full text-xs border border-[var(--border)] bg-[var(--content)]">نافذة</button>
+            <button type="button" data-label="خزانة" class="label-chip px-2.5 py-1 rounded-full text-xs border border-[var(--border)] bg-[var(--content)]">خزانة</button>
+          </div>
+        </div>
+
+        <!-- Measurements List -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3.5 space-y-2.5 shadow-sm flex-1">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold flex items-center gap-1.5">
+              سجل القياسات
+              <span id="measure-count" class="text-xs font-mono tabular-nums px-1.5 py-0.5 rounded-md bg-[var(--content)] text-[var(--muted-foreground)]">0</span>
+            </h2>
+            <button id="btn-clear-all" type="button" class="text-xs text-[var(--error)] hover:underline font-semibold">مسح الكل</button>
+          </div>
+
+          <div id="measurements-list" class="space-y-2 max-h-[340px] overflow-y-auto pl-0.5">
+            <!-- populated dynamically -->
+          </div>
+        </div>
+
+        <!-- Accuracy Tips -->
+        <details class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3.5 text-xs shadow-sm group">
+          <summary class="font-bold cursor-pointer flex items-center justify-between list-none">
+            <span>نصائح لأعلى دقة قياس</span>
+            <svg class="transition-transform group-open:rotate-180 text-[var(--muted-foreground)]" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+          </summary>
+          <ul class="mt-2.5 space-y-1.5 text-[var(--muted-foreground)] list-disc list-inside leading-relaxed">
+            <li>قف مباشرة أمام الجدار أو الطاولة بحيث تكون الكاميرا موازية للسطح وليست مائلة.</li>
+            <li>ضع العنصر المرجعي (بطاقة بنكية، ورقة A4، أو باب قياسي) في نفس عمق الجسم المطلوب قياسه.</li>
+            <li>استخدم زر <strong>التقاط وتثبيت</strong> لإيقاف الصورة وتكبيرها ثم اسحب النقاط مع العدسة المكبّرة.</li>
+            <li>فعّل <strong>محاذاة 90°</strong> لضمان قياس ارتفاعات وأطوال مستقيمة تماماً.</li>
+          </ul>
+        </details>
+      </aside>
+    </main>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="pointer-events-none fixed bottom-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full text-xs font-semibold bg-[var(--foreground)] text-[var(--background)] shadow-lg opacity-0 transition-opacity duration-200"></div>
+  </div>
+
+  <script>
+    (() => {
+      // Embedded realistic living room image (1280x720) — zero external dependencies
+      const DEMO_IMAGE_SRC = "./room-demo.jpg";
+
+      const MEASURE_COLORS = [
+        "#10b981", // emerald
+        "#0ea5e9", // sky
+        "#f97316", // orange
+        "#ec4899", // pink
+        "#eab308", // yellow
+        "#14b8a6"  // teal
+      ];
+
+      const state = {
+        mode: "demo",         // demo | camera | upload | tilt
+        tool: "line",         // line | rect | calibrate | select
+        unit: "cm",           // cm | m | mm | in
+        snap90: false,
+        nextLabel: "ارتفاع طاولة",
+
+        // Calibration
+        calibMethod: "ref",   // ref | fov
+        refLengthCm: 210,
+        calibLine: null,      // { p1: {x,y}, p2: {x,y} } in image pixels
+        fovDistanceM: 2.5,
+        fovDeg: 64,
+
+        // Image / Video dimensions
+        img: null,
+        imgW: 1280,
+        imgH: 720,
+        isLiveCamera: false,
+        frozenFrame: false,
+        isDemoImage: false,
+        facingMode: "environment",
+        stream: null,
+        torchOn: false,
+        torchSupported: false,
+
+        // View transform (image -> canvas CSS pixels)
+        zoom: 1,
+        panX: 0,
+        panY: 0,
+        fitScale: 1,
+        canvasW: 800,
+        canvasH: 500,
+        dpr: 1,
+
+        // Shapes in image-space coordinates
+        measurements: [],
+        tiltLogs: [],
+        history: [],
+        selectedId: null,
+
+        // Interaction state
+        drawing: null,        // { type, p1, p2 }
+        dragging: null,       // { target: 'calib'|id, handle: 'p1'|'p2'|'move', startX, startY, orig }
+        pointerImg: null,     // current image-space cursor
+        pointerCss: null,     // current CSS-space cursor (for loupe)
+
+        // Device sensors
+        sensorActive: false,
+        currentPitchDeg: 0,
+        tiltDistM: 2.5,
+        tiltBottomDeg: -28,
+        tiltTopDeg: 18
+      };
+
+      // DOM elements
+      const canvas = document.getElementById("measure-canvas");
+      const ctx = canvas.getContext("2d");
+      const stageWrapper = document.getElementById("stage-wrapper");
+      const video = document.getElementById("camera-video");
+      const photoInput = document.getElementById("photo-input");
+
+      const statusText = document.getElementById("status-text");
+      const statusDot = document.getElementById("status-dot");
+      const stageHint = document.getElementById("stage-hint");
+      const cameraControls = document.getElementById("camera-controls");
+      const cameraLevelBadge = document.getElementById("camera-level-badge");
+      const levelIndicator = document.getElementById("level-indicator");
+      const levelText = document.getElementById("level-text");
+      const uploadOverlay = document.getElementById("upload-overlay");
+      const cameraErrorOverlay = document.getElementById("camera-error-overlay");
+      const cameraErrorMsg = document.getElementById("camera-error-msg");
+      const webxrNote = document.getElementById("webxr-note");
+      const webxrChip = document.getElementById("webxr-chip");
+
+      const canvasWorkspace = document.getElementById("canvas-workspace");
+      const tiltWorkspace = document.getElementById("tilt-workspace");
+
+      const unitSelect = document.getElementById("unit-select");
+      const refPreset = document.getElementById("ref-preset");
+      const refLengthInput = document.getElementById("ref-length-cm");
+      const calibBadge = document.getElementById("calib-badge");
+      const scaleReadout = document.getElementById("scale-readout");
+      const zoomLabel = document.getElementById("zoom-label");
+      const btnSnap = document.getElementById("btn-snap");
+      const btnUndo = document.getElementById("btn-undo");
+      const measureListEl = document.getElementById("measurements-list");
+      const measureCountEl = document.getElementById("measure-count");
+      const activeLabelPill = document.getElementById("active-label-pill");
+      const toastEl = document.getElementById("toast");
+
+      let toastTimer = null;
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.style.opacity = "1";
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { toastEl.style.opacity = "0"; }, 2400);
+      }
+
+      // Utility: Theme tokens
+      function cssVar(name, fallback) {
+        const val = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+        return val || fallback;
+      }
+
+      // Math helpers
+      function dist(p1, p2) {
+        return Math.hypot(p2.x - p1.x, p2.y - p1.y);
+      }
+
+      function applySnap(p1, p2) {
+        if (!state.snap90) return p2;
+        const dx = Math.abs(p2.x - p1.x);
+        const dy = Math.abs(p2.y - p1.y);
+        return dx >= dy ? { x: p2.x, y: p1.y } : { x: p1.x, y: p2.y };
+      }
+
+      function getPixelsPerCm() {
+        if (state.calibMethod === "ref") {
+          if (!state.calibLine || !state.refLengthCm || state.refLengthCm <= 0) return null;
+          const px = dist(state.calibLine.p1, state.calibLine.p2);
+          if (px < 4) return null;
+          return px / state.refLengthCm;
+        } else {
+          // Distance & horizontal FOV optical model: realWidthCm = 2 * D_cm * tan(fov/2)
+          const halfRad = (state.fovDeg * Math.PI) / 360;
+          const realWidthCm = 2 * (state.fovDistanceM * 100) * Math.tan(halfRad);
+          if (realWidthCm <= 0 || !state.imgW) return null;
+          return state.imgW / realWidthCm;
+        }
+      }
+
+      function formatLength(cm) {
+        if (cm == null || !isFinite(cm)) return "—";
+        switch (state.unit) {
+          case "m": return `${(cm / 100).toFixed(2)} م`;
+          case "mm": return `${Math.round(cm * 10)} مم`;
+          case "in": return `${(cm / 2.54).toFixed(1)} بوصة`;
+          default: return `${cm.toFixed(1)} سم`;
+        }
+      }
+
+      function formatArea(cm2) {
+        if (cm2 == null || !isFinite(cm2)) return "—";
+        if (state.unit === "m" || cm2 >= 2500) {
+          return `${(cm2 / 10000).toFixed(2)} م²`;
+        }
+        if (state.unit === "in") {
+          return `${(cm2 / (2.54 * 2.54)).toFixed(1)} بوصة²`;
+        }
+        return `${cm2.toFixed(0)} سم²`;
+      }
+
+      // Coordinate transforms
+      function computeBaseTransform() {
+        const w = stageWrapper.clientWidth || 720;
+        const h = Math.max(360, Math.min(580, Math.round(w * (state.imgH / state.imgW || 9 / 16))));
+        state.canvasW = w;
+        state.canvasH = h;
+        state.dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        canvas.width = Math.round(w * state.dpr);
+        canvas.height = Math.round(h * state.dpr);
+        canvas.style.width = w + "px";
+        canvas.style.height = h + "px";
+
+        const sx = w / state.imgW;
+        const sy = h / state.imgH;
+        state.fitScale = Math.min(sx, sy);
+      }
+
+      function getEffectiveTransform() {
+        const s = state.fitScale * state.zoom;
+        const ox = (state.canvasW - state.imgW * s) / 2 + state.panX;
+        const oy = (state.canvasH - state.imgH * s) / 2 + state.panY;
+        return { s, ox, oy };
+      }
+
+      function imgToCss(p) {
+        const { s, ox, oy } = getEffectiveTransform();
+        return { x: ox + p.x * s, y: oy + p.y * s };
+      }
+
+      function cssToImg(p) {
+        const { s, ox, oy } = getEffectiveTransform();
+        return {
+          x: Math.max(0, Math.min(state.imgW, (p.x - ox) / s)),
+          y: Math.max(0, Math.min(state.imgH, (p.y - oy) / s))
+        };
+      }
+
+      function getPointerCss(e) {
+        const rect = canvas.getBoundingClientRect();
+        return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+      }
+
+      function pushHistory() {
+        state.history.push(JSON.stringify({
+          measurements: state.measurements,
+          calibLine: state.calibLine
+        }));
+        if (state.history.length > 30) state.history.shift();
+        btnUndo.disabled = state.history.length === 0;
+      }
+
+      function undo() {
+        if (!state.history.length) return;
+        const prev = JSON.parse(state.history.pop());
+        state.measurements = prev.measurements;
+        state.calibLine = prev.calibLine;
+        btnUndo.disabled = state.history.length === 0;
+        renderAll();
+        updateSidebar();
+      }
+
+      // Demo measurements calibrated against the generated living room photo (1280x720)
+      function loadDemoScene() {
+        stopCameraStream();
+        state.isLiveCamera = false;
+        state.frozenFrame = false;
+        state.isDemoImage = true;
+        uploadOverlay.classList.add("hidden");
+        cameraErrorOverlay.classList.add("hidden");
+        cameraControls.classList.add("hidden");
+        cameraLevelBadge.classList.add("hidden");
+
+        const img = new Image();
+        img.onload = () => {
+          state.img = img;
+          state.imgW = img.naturalWidth || 1280;
+          state.imgH = img.naturalHeight || 720;
+          state.zoom = 1;
+          state.panX = 0;
+          state.panY = 0;
+
+          // Reference: standard interior door height = 210 cm
+          state.calibMethod = "ref";
+          state.refLengthCm = 210;
+          refPreset.value = "210";
+          refLengthInput.value = "210";
+          state.calibLine = {
+            p1: { x: state.imgW * 0.215, y: state.imgH * 0.132 },
+            p2: { x: state.imgW * 0.215, y: state.imgH * 0.885 }
+          };
+
+          // Pre-loaded sample measurements matching door, table width, table height
+          state.measurements = [
+            {
+              id: "demo-1",
+              type: "line",
+              label: "عرض الباب",
+              color: "#0ea5e9",
+              p1: { x: state.imgW * 0.126, y: state.imgH * 0.615 },
+              p2: { x: state.imgW * 0.304, y: state.imgH * 0.615 }
+            },
+            {
+              id: "demo-2",
+              type: "line",
+              label: "عرض الطاولة",
+              color: "#10b981",
+              p1: { x: state.imgW * 0.422, y: state.imgH * 0.654 },
+              p2: { x: state.imgW * 0.796, y: state.imgH * 0.654 }
+            },
+            {
+              id: "demo-3",
+              type: "line",
+              label: "ارتفاع الطاولة",
+              color: "#f97316",
+              p1: { x: state.imgW * 0.440, y: state.imgH * 0.664 },
+              p2: { x: state.imgW * 0.440, y: state.imgH * 0.970 }
+            }
+          ];
+          state.history = [];
+          btnUndo.disabled = true;
+          setStatus("مشهد تجريبي — معاير على الباب القياسي (210 سم)", "bg-emerald-400");
+          stageHint.textContent = "اسحب الدوائر لتعديل القياسات، أو اختر أداة (طول / مساحة) لإضافة قياس جديد";
+          computeBaseTransform();
+          updateSidebar();
+          renderAll();
+        };
+        img.src = DEMO_IMAGE_SRC;
+      }
+
+      // Camera handling
+      let rafId = null;
+      function stopCameraStream() {
+        if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+        if (state.stream) {
+          state.stream.getTracks().forEach(t => t.stop());
+          state.stream = null;
+        }
+        state.torchOn = false;
+        state.torchSupported = false;
+      }
+
+      async function startCamera() {
+        stopCameraStream();
+        uploadOverlay.classList.add("hidden");
+        cameraErrorOverlay.classList.add("hidden");
+        cameraControls.classList.add("hidden");
+
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          cameraErrorMsg.textContent = "هذا المتصفح لا يدعم فتح الكاميرا مباشرة أو تم فتح الصفحة دون اتصال HTTPS آمن. يمكنك رفع صورة أو استخدام المشهد التجريبي الآن.";
+          cameraErrorOverlay.classList.remove("hidden");
+          setStatus("الكاميرا غير متاحة", "bg-amber-400");
+          return;
+        }
+
+        setStatus("جاري تشغيل الكاميرا...", "bg-amber-400");
+        try {
+          const constraints = {
+            audio: false,
+            video: {
+              facingMode: { ideal: state.facingMode },
+              width: { ideal: 1920 },
+              height: { ideal: 1080 }
+            }
+          };
+          const stream = await navigator.mediaDevices.getUserMedia(constraints);
+          state.stream = stream;
+          video.srcObject = stream;
+          await video.play();
+
+          const track = stream.getVideoTracks()[0];
+          const caps = track.getCapabilities ? track.getCapabilities() : {};
+          state.torchSupported = Boolean(caps.torch);
+          document.getElementById("btn-cam-torch").classList.toggle("hidden", !state.torchSupported);
+
+          state.isLiveCamera = true;
+          state.frozenFrame = false;
+          state.img = null;
+          state.imgW = video.videoWidth || 1280;
+          state.imgH = video.videoHeight || 720;
+          state.zoom = 1; state.panX = 0; state.panY = 0;
+
+          cameraControls.classList.remove("hidden");
+          cameraLevelBadge.classList.remove("hidden");
+          document.getElementById("btn-cam-capture").classList.remove("hidden");
+          document.getElementById("btn-cam-resume").classList.add("hidden");
+          setStatus("الكاميرا المباشرة نشطة", "bg-red-500 live-dot");
+          stageHint.textContent = "وجّه الكاميرا عمودياً ثم اضغط (التقاط وتثبيت) للقياس بدقة دون اهتزاز";
+          computeBaseTransform();
+
+          const loop = () => {
+            if (state.isLiveCamera && !state.frozenFrame && state.mode === "camera") {
+              if (video.videoWidth && (video.videoWidth !== state.imgW || video.videoHeight !== state.imgH)) {
+                state.imgW = video.videoWidth;
+                state.imgH = video.videoHeight;
+                computeBaseTransform();
+              }
+              renderAll();
+              rafId = requestAnimationFrame(loop);
+            }
+          };
+          loop();
+        } catch (err) {
+          cameraErrorMsg.textContent = err.name === "NotAllowedError"
+            ? "تم رفض إذن الكاميرا (أو أن نافذة المعاينة تمنع الكاميرا). اسمح بالوصول من إعدادات المتصفح أو افتح الملف مباشرة على جوالك عبر HTTPS. يمكنك حالياً رفع صورة أو تجربة المشهد الجاهز."
+            : `تعذّر فتح الكاميرا (${err.message || err.name}). يمكنك رفع صورة من الجهاز أو تجربة المشهد الجاهز.`;
+          cameraErrorOverlay.classList.remove("hidden");
+          setStatus("تعذّر فتح الكاميرا", "bg-amber-400");
+        }
+      }
+
+      function captureCameraFrame() {
+        if (!video.videoWidth) return;
+        const off = document.createElement("canvas");
+        off.width = video.videoWidth;
+        off.height = video.videoHeight;
+        off.getContext("2d").drawImage(video, 0, 0);
+        const snap = new Image();
+        snap.onload = () => {
+          state.img = snap;
+          state.imgW = snap.naturalWidth;
+          state.imgH = snap.naturalHeight;
+          state.frozenFrame = true;
+          state.isLiveCamera = false;
+          state.isDemoImage = false;
+          if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+          document.getElementById("btn-cam-capture").classList.add("hidden");
+          document.getElementById("btn-cam-resume").classList.remove("hidden");
+          state.measurements = [];
+          state.calibLine = null;
+          state.history = [];
+          btnUndo.disabled = true;
+          computeBaseTransform();
+          updateSidebar();
+          setStatus("تم تثبيت الصورة — جاهزة للقياس", "bg-emerald-400");
+          stageHint.textContent = state.calibMethod === "ref"
+            ? "أولاً: اختر عنصراً مرجعياً واضغط (تحديد خط المعايرة)"
+            : "ارسم خطاً مباشرة للقياس وفق المسافة المحددة";
+          renderAll();
+        };
+        snap.src = off.toDataURL("image/jpeg", 0.92);
+      }
+
+      function resumeCamera() {
+        if (!state.stream) { startCamera(); return; }
+        state.frozenFrame = false;
+        state.isLiveCamera = true;
+        state.img = null;
+        document.getElementById("btn-cam-capture").classList.remove("hidden");
+        document.getElementById("btn-cam-resume").classList.add("hidden");
+        setStatus("الكاميرا المباشرة نشطة", "bg-red-500 live-dot");
+        const loop = () => {
+          if (state.isLiveCamera && !state.frozenFrame && state.mode === "camera") {
+            renderAll();
+            rafId = requestAnimationFrame(loop);
+          }
+        };
+        loop();
+      }
+
+      // Photo upload
+      function loadUploadedFile(file) {
+        if (!file || !file.type.startsWith("image/")) {
+          showToast("يرجى اختيار ملف صورة صالح");
+          return;
+        }
+        stopCameraStream();
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            state.img = img;
+            state.imgW = img.naturalWidth;
+            state.imgH = img.naturalHeight;
+            state.isLiveCamera = false;
+            state.frozenFrame = false;
+            state.isDemoImage = false;
+            state.zoom = 1; state.panX = 0; state.panY = 0;
+            state.measurements = [];
+            state.calibLine = null;
+            state.history = [];
+            btnUndo.disabled = true;
+            uploadOverlay.classList.add("hidden");
+            cameraErrorOverlay.classList.add("hidden");
+            cameraControls.classList.add("hidden");
+            cameraLevelBadge.classList.add("hidden");
+            computeBaseTransform();
+            setTool("calibrate");
+            updateSidebar();
+            setStatus("صورة محمّلة — حدد خط المعايرة أولاً", "bg-amber-400");
+            stageHint.textContent = "اختر العنصر المرجعي من القائمة الجانبية ثم اسحب خطاً على طرفيه";
+            renderAll();
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      }
+
+      function setStatus(text, dotClass) {
+        statusText.textContent = text;
+        statusDot.className = "w-2 h-2 rounded-full " + dotClass;
+      }
+
+      // Drawing Helpers on Canvas
+      function drawRoundRect(c, x, y, w, h, r) {
+        const rr = Math.min(r, w / 2, h / 2);
+        c.beginPath();
+        c.moveTo(x + rr, y);
+        c.arcTo(x + w, y, x + w, y + h, rr);
+        c.arcTo(x + w, y + h, x, y + h, rr);
+        c.arcTo(x, y + h, x, y, rr);
+        c.arcTo(x, y, x + w, y, rr);
+        c.closePath();
+      }
+
+      function drawPillLabel(c, text, cx, cy, bg, fg, subText = null) {
+        c.save();
+        c.font = "700 12px system-ui, -apple-system, 'Noto Sans Arabic', sans-serif";
+        c.textAlign = "center";
+        c.textBaseline = "middle";
+        const w1 = c.measureText(text).width;
+        let w2 = 0;
+        if (subText) {
+          c.font = "600 11px system-ui, -apple-system, 'Noto Sans Arabic', sans-serif";
+          w2 = c.measureText(subText).width;
+        }
+        const pw = Math.max(w1, w2) + 18;
+        const ph = subText ? 38 : 24;
+        const x = Math.max(4, Math.min(state.canvasW - pw - 4, cx - pw / 2));
+        const y = Math.max(4, Math.min(state.canvasH - ph - 4, cy - ph / 2));
+
+        c.shadowColor = "rgba(0,0,0,0.32)";
+        c.shadowBlur = 8;
+        c.shadowOffsetY = 2;
+        c.fillStyle = bg;
+        drawRoundRect(c, x, y, pw, ph, ph / 2);
+        c.fill();
+        c.shadowColor = "transparent";
+
+        c.fillStyle = fg;
+        if (subText) {
+          c.font = "700 12px system-ui, -apple-system, 'Noto Sans Arabic', sans-serif";
+          c.fillText(text, x + pw / 2, y + 13);
+          c.font = "600 10.5px system-ui, -apple-system, 'Noto Sans Arabic', sans-serif";
+          c.globalAlpha = 0.9;
+          c.fillText(subText, x + pw / 2, y + 27);
+        } else {
+          c.font = "700 12px system-ui, -apple-system, 'Noto Sans Arabic', sans-serif";
+          c.fillText(text, x + pw / 2, y + ph / 2 + 0.5);
+        }
+        c.restore();
+      }
+
+      function drawHandle(c, p, color, active = false) {
+        c.save();
+        c.beginPath();
+        c.arc(p.x, p.y, active ? 10 : 7.5, 0, Math.PI * 2);
+        c.fillStyle = "rgba(15, 23, 42, 0.72)";
+        c.fill();
+        c.lineWidth = active ? 3 : 2.2;
+        c.strokeStyle = color;
+        c.stroke();
+
+        c.beginPath();
+        c.arc(p.x, p.y, 2.5, 0, Math.PI * 2);
+        c.fillStyle = "#ffffff";
+        c.fill();
+        c.restore();
+      }
+
+      function drawArrowTicks(c, a, b, color) {
+        const ang = Math.atan2(b.y - a.y, b.x - a.x);
+        const perp = ang + Math.PI / 2;
+        const len = 9;
+        c.save();
+        c.strokeStyle = color;
+        c.lineWidth = 2;
+        [a, b].forEach(pt => {
+          c.beginPath();
+          c.moveTo(pt.x - Math.cos(perp) * len, pt.y - Math.sin(perp) * len);
+          c.lineTo(pt.x + Math.cos(perp) * len, pt.y + Math.sin(perp) * len);
+          c.stroke();
+        });
+        c.restore();
+      }
+
+      function drawLoupe(c, src, imgPt, cssPt) {
+        const radius = 50;
+        const mag = 2.6;
+        // Position loupe above pointer so finger never hides edge
+        let lx = cssPt.x;
+        let ly = cssPt.y - radius - 34;
+        if (ly < radius + 8) ly = cssPt.y + radius + 34;
+        lx = Math.max(radius + 8, Math.min(state.canvasW - radius - 8, lx));
+
+        c.save();
+        c.shadowColor = "rgba(0,0,0,0.45)";
+        c.shadowBlur = 14;
+        c.beginPath();
+        c.arc(lx, ly, radius, 0, Math.PI * 2);
+        c.fillStyle = "#0f172a";
+        c.fill();
+        c.shadowColor = "transparent";
+
+        c.save();
+        c.beginPath();
+        c.arc(lx, ly, radius - 2, 0, Math.PI * 2);
+        c.clip();
+
+        const halfW = (radius / mag) / (state.fitScale * state.zoom);
+        const halfH = (radius / mag) / (state.fitScale * state.zoom);
+        try {
+          c.drawImage(
+            src,
+            imgPt.x - halfW, imgPt.y - halfH, halfW * 2, halfH * 2,
+            lx - radius, ly - radius, radius * 2, radius * 2
+          );
+        } catch (_) {}
+
+        // Hairline crosshair inside loupe
+        c.strokeStyle = "rgba(245, 158, 11, 0.9)";
+        c.lineWidth = 1.25;
+        c.beginPath();
+        c.moveTo(lx - 14, ly); c.lineTo(lx - 3, ly);
+        c.moveTo(lx + 3, ly); c.lineTo(lx + 14, ly);
+        c.moveTo(lx, ly - 14); c.lineTo(lx, ly - 3);
+        c.moveTo(lx, ly + 3); c.lineTo(lx, ly + 14);
+        c.stroke();
+        c.restore();
+
+        c.beginPath();
+        c.arc(lx, ly, radius, 0, Math.PI * 2);
+        c.lineWidth = 3;
+        c.strokeStyle = "#f59e0b";
+        c.stroke();
+        c.restore();
+      }
+
+      function renderOverlaysOnContext(c, toScreen, scaleFactor, showHandles = true) {
+        const ppcm = getPixelsPerCm();
+
+        // 1. Calibration reference line
+        if (state.calibMethod === "ref" && state.calibLine) {
+          const a = toScreen(state.calibLine.p1);
+          const b = toScreen(state.calibLine.p2);
+          c.save();
+          c.setLineDash([8 * scaleFactor, 6 * scaleFactor]);
+          c.strokeStyle = "#f59e0b";
+          c.lineWidth = 2.8 * scaleFactor;
+          c.beginPath();
+          c.moveTo(a.x, a.y); c.lineTo(b.x, b.y);
+          c.stroke();
+          c.setLineDash([]);
+          drawArrowTicks(c, a, b, "#f59e0b");
+          c.restore();
+
+          if (showHandles) {
+            drawHandle(c, a, "#f59e0b", state.dragging?.target === "calib" && state.dragging?.handle === "p1");
+            drawHandle(c, b, "#f59e0b", state.dragging?.target === "calib" && state.dragging?.handle === "p2");
+          }
+          const isCalVert = Math.abs(b.y - a.y) > Math.abs(b.x - a.x);
+          const calPt = isCalVert
+            ? { x: a.x + (b.x - a.x) * 0.24, y: a.y + (b.y - a.y) * 0.24 }
+            : { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 - 18 * scaleFactor };
+          drawPillLabel(c, `مرجع: ${formatLength(state.refLengthCm)}`, calPt.x, calPt.y, "#f59e0b", "#111827");
+        }
+
+        // 2. Saved measurements
+        for (const m of state.measurements) {
+          const isSel = m.id === state.selectedId;
+          const a = toScreen(m.p1);
+          const b = toScreen(m.p2);
+
+          if (m.type === "line") {
+            const lenCm = ppcm ? dist(m.p1, m.p2) / ppcm : null;
+            c.save();
+            // Dark outline for high readability on bright walls
+            c.strokeStyle = "rgba(0,0,0,0.45)";
+            c.lineWidth = (isSel ? 6 : 5) * scaleFactor;
+            c.lineCap = "round";
+            c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke();
+
+            c.strokeStyle = m.color;
+            c.lineWidth = (isSel ? 3.5 : 2.8) * scaleFactor;
+            c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke();
+            drawArrowTicks(c, a, b, m.color);
+            c.restore();
+
+            if (showHandles) {
+              drawHandle(c, a, m.color, isSel || (state.dragging?.target === m.id && state.dragging?.handle === "p1"));
+              drawHandle(c, b, m.color, isSel || (state.dragging?.target === m.id && state.dragging?.handle === "p2"));
+            }
+
+            const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+            const dx = b.x - a.x;
+            const dy = b.y - a.y;
+            const isVert = Math.abs(dy) > Math.abs(dx);
+            const offX = isVert ? 48 * scaleFactor : 0;
+            const offY = isVert ? 0 : -22 * scaleFactor;
+            const labelTxt = ppcm ? formatLength(lenCm) : "غير معاير";
+            drawPillLabel(c, labelTxt, mid.x + offX, mid.y + offY, "rgba(15,23,42,0.88)", "#ffffff", m.label);
+          } else if (m.type === "rect") {
+            const x = Math.min(a.x, b.x);
+            const y = Math.min(a.y, b.y);
+            const rw = Math.abs(b.x - a.x);
+            const rh = Math.abs(b.y - a.y);
+            const wCm = ppcm ? Math.abs(m.p2.x - m.p1.x) / ppcm : null;
+            const hCm = ppcm ? Math.abs(m.p2.y - m.p1.y) / ppcm : null;
+
+            c.save();
+            c.fillStyle = m.color + "28";
+            c.fillRect(x, y, rw, rh);
+            c.strokeStyle = "rgba(0,0,0,0.45)";
+            c.lineWidth = 4.5 * scaleFactor;
+            c.strokeRect(x, y, rw, rh);
+            c.strokeStyle = m.color;
+            c.lineWidth = 2.6 * scaleFactor;
+            c.strokeRect(x, y, rw, rh);
+            c.restore();
+
+            if (showHandles) {
+              drawHandle(c, a, m.color, isSel);
+              drawHandle(c, b, m.color, isSel);
+            }
+            const mainTxt = ppcm ? `${formatArea(wCm * hCm)}` : "غير معاير";
+            const subTxt = ppcm ? `${m.label} • ${formatLength(wCm)} × ${formatLength(hCm)}` : m.label;
+            drawPillLabel(c, mainTxt, x + rw / 2, y + rh / 2, "rgba(15,23,42,0.88)", "#ffffff", subTxt);
+          }
+        }
+
+        // 3. Active drawing preview
+        if (state.drawing) {
+          const a = toScreen(state.drawing.p1);
+          const b = toScreen(state.drawing.p2);
+          const col = state.drawing.type === "calibrate" ? "#f59e0b" : MEASURE_COLORS[state.measurements.length % MEASURE_COLORS.length];
+
+          if (state.drawing.type === "rect") {
+            const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y);
+            const rw = Math.abs(b.x - a.x), rh = Math.abs(b.y - a.y);
+            c.save();
+            c.fillStyle = col + "30";
+            c.fillRect(x, y, rw, rh);
+            c.strokeStyle = col;
+            c.lineWidth = 2.5;
+            c.setLineDash([6, 4]);
+            c.strokeRect(x, y, rw, rh);
+            c.restore();
+            const wCm = ppcm ? Math.abs(state.drawing.p2.x - state.drawing.p1.x) / ppcm : null;
+            const hCm = ppcm ? Math.abs(state.drawing.p2.y - state.drawing.p1.y) / ppcm : null;
+            drawPillLabel(c, ppcm ? formatArea(wCm * hCm) : "جاري الرسم...", x + rw / 2, y + rh / 2, col, "#111827", ppcm ? `${formatLength(wCm)} × ${formatLength(hCm)}` : null);
+          } else {
+            c.save();
+            c.strokeStyle = col;
+            c.lineWidth = 3;
+            c.setLineDash([7, 5]);
+            c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke();
+            c.restore();
+            const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+            const lenCm = ppcm ? dist(state.drawing.p1, state.drawing.p2) / ppcm : null;
+            const txt = state.drawing.type === "calibrate"
+              ? `خط المعايرة (${formatLength(state.refLengthCm)})`
+              : (ppcm ? formatLength(lenCm) : `${Math.round(dist(state.drawing.p1, state.drawing.p2))} px`);
+            drawPillLabel(c, txt, mid.x, mid.y - 22, col, "#111827");
+          }
+          drawHandle(c, a, col, true);
+          drawHandle(c, b, col, true);
+        }
+      }
+
+      function renderAll() {
+        ctx.save();
+        ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+        ctx.clearRect(0, 0, state.canvasW, state.canvasH);
+
+        const src = (state.isLiveCamera && !state.frozenFrame) ? video : state.img;
+        const { s, ox, oy } = getEffectiveTransform();
+
+        if (src && ((src === video && video.videoWidth) || (src !== video && src.complete))) {
+          ctx.drawImage(src, ox, oy, state.imgW * s, state.imgH * s);
+        }
+
+        // Subtle live AR center reticle when streaming camera
+        if (state.isLiveCamera && !state.frozenFrame) {
+          const cx = state.canvasW / 2;
+          const cy = state.canvasH / 2;
+          ctx.save();
+          ctx.strokeStyle = "rgba(255,255,255,0.65)";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(cx, cy, 18, 0, Math.PI * 2);
+          ctx.moveTo(cx - 28, cy); ctx.lineTo(cx - 10, cy);
+          ctx.moveTo(cx + 10, cy); ctx.lineTo(cx + 28, cy);
+          ctx.moveTo(cx, cy - 28); ctx.lineTo(cx, cy - 10);
+          ctx.moveTo(cx, cy + 10); ctx.lineTo(cx, cy + 28);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        renderOverlaysOnContext(ctx, imgToCss, 1, true);
+
+        // Magnifying loupe when actively drawing or dragging
+        if (src && (state.drawing || state.dragging) && state.pointerImg && state.pointerCss) {
+          drawLoupe(ctx, src, state.pointerImg, state.pointerCss);
+        }
+
+        ctx.restore();
+        zoomLabel.textContent = `${Math.round(state.zoom * 100)}%`;
+      }
+
+      // Hit testing handles for dragging
+      function findHandleHit(cssPt) {
+        const hitR = 20;
+        // Check calibration handles first
+        if (state.calibMethod === "ref" && state.calibLine) {
+          if (dist(cssPt, imgToCss(state.calibLine.p1)) <= hitR) return { target: "calib", handle: "p1" };
+          if (dist(cssPt, imgToCss(state.calibLine.p2)) <= hitR) return { target: "calib", handle: "p2" };
+        }
+        // Check measurement handles
+        for (let i = state.measurements.length - 1; i >= 0; i--) {
+          const m = state.measurements[i];
+          if (dist(cssPt, imgToCss(m.p1)) <= hitR) return { target: m.id, handle: "p1" };
+          if (dist(cssPt, imgToCss(m.p2)) <= hitR) return { target: m.id, handle: "p2" };
+        }
+        return null;
+      }
+
+      // Pointer Events
+      canvas.addEventListener("pointerdown", (e) => {
+        if (state.isLiveCamera && !state.frozenFrame) {
+          // Clicking live feed freezes frame for easy measuring
+          return;
+        }
+        if (!state.img) return;
+        e.preventDefault();
+        canvas.setPointerCapture(e.pointerId);
+
+        const cssPt = getPointerCss(e);
+        const imgPt = cssToImg(cssPt);
+        state.pointerCss = cssPt;
+        state.pointerImg = imgPt;
+
+        const hit = findHandleHit(cssPt);
+        if (hit && (state.tool === "select" || hit.target === "calib" || state.tool !== "calibrate")) {
+          pushHistory();
+          state.dragging = hit;
+          state.selectedId = hit.target === "calib" ? null : hit.target;
+          renderAll();
+          updateSidebar();
+          return;
+        }
+
+        if (state.tool === "select") {
+          state.selectedId = null;
+          renderAll();
+          updateSidebar();
+          return;
+        }
+
+        // Start drawing new line / rect / calibration line
+        state.drawing = {
+          type: state.tool,
+          p1: { ...imgPt },
+          p2: { ...imgPt }
+        };
+        renderAll();
+      });
+
+      canvas.addEventListener("pointermove", (e) => {
+        if (!state.img) return;
+        const cssPt = getPointerCss(e);
+        const imgPt = cssToImg(cssPt);
+        state.pointerCss = cssPt;
+        state.pointerImg = imgPt;
+
+        if (state.dragging) {
+          if (state.dragging.target === "calib" && state.calibLine) {
+            const other = state.dragging.handle === "p1" ? state.calibLine.p2 : state.calibLine.p1;
+            const snapped = state.snap90 ? applySnap(other, imgPt) : imgPt;
+            state.calibLine[state.dragging.handle] = snapped;
+          } else {
+            const m = state.measurements.find(x => x.id === state.dragging.target);
+            if (m) {
+              const other = state.dragging.handle === "p1" ? m.p2 : m.p1;
+              const snapped = (state.snap90 && m.type === "line") ? applySnap(other, imgPt) : imgPt;
+              m[state.dragging.handle] = snapped;
+            }
+          }
+          renderAll();
+          updateSidebar();
+          return;
+        }
+
+        if (state.drawing) {
+          const snapped = (state.snap90 && state.drawing.type !== "rect") ? applySnap(state.drawing.p1, imgPt) : imgPt;
+          state.drawing.p2 = snapped;
+          renderAll();
+          return;
+        }
+
+        // Hover cursor hint
+        const hit = findHandleHit(cssPt);
+        canvas.style.cursor = hit ? "grab" : (state.tool === "select" ? "default" : "crosshair");
+      });
+
+      function finishPointer(e) {
+        if (state.dragging) {
+          state.dragging = null;
+          renderAll();
+          updateSidebar();
+          return;
+        }
+        if (state.drawing) {
+          const d = state.drawing;
+          state.drawing = null;
+          if (dist(d.p1, d.p2) < 8) {
+            renderAll();
+            return;
+          }
+          pushHistory();
+          if (d.type === "calibrate") {
+            state.calibLine = { p1: d.p1, p2: d.p2 };
+            state.calibMethod = "ref";
+            setTool("line");
+            showToast(`تمت المعايرة على ${formatLength(state.refLengthCm)}`);
+          } else {
+            const color = MEASURE_COLORS[state.measurements.length % MEASURE_COLORS.length];
+            const id = "m-" + Date.now();
+            state.measurements.push({
+              id,
+              type: d.type,
+              label: d.type === "rect" ? `مساحة ${state.measurements.length + 1}` : state.nextLabel,
+              color,
+              p1: d.p1,
+              p2: d.p2
+            });
+            state.selectedId = id;
+          }
+          renderAll();
+          updateSidebar();
+        }
+      }
+      canvas.addEventListener("pointerup", finishPointer);
+      canvas.addEventListener("pointercancel", finishPointer);
+
+      // Wheel zoom
+      canvas.addEventListener("wheel", (e) => {
+        if (!state.img) return;
+        e.preventDefault();
+        const delta = e.deltaY < 0 ? 1.15 : 0.87;
+        state.zoom = Math.max(1, Math.min(5, state.zoom * delta));
+        if (state.zoom === 1) { state.panX = 0; state.panY = 0; }
+        renderAll();
+      }, { passive: false });
+
+      // Sidebar & UI Updates
+      function updateSidebar() {
+        const ppcm = getPixelsPerCm();
+        if (ppcm) {
+          calibBadge.textContent = state.calibMethod === "ref" ? "معاير ✓" : "تقديري (FOV)";
+          calibBadge.className = "text-xs font-semibold px-2 py-0.5 rounded-md border " +
+            (state.calibMethod === "ref"
+              ? "bg-emerald-500/15 text-[var(--success)] border-emerald-500/30"
+              : "bg-amber-500/15 text-[var(--warning)] border-amber-500/30");
+          scaleReadout.textContent = `${ppcm.toFixed(2)} بكسل/سم`;
+        } else {
+          calibBadge.textContent = "غير معاير";
+          calibBadge.className = "text-xs font-semibold px-2 py-0.5 rounded-md bg-[var(--content)] border border-[var(--card-border)] text-[var(--muted-foreground)]";
+          scaleReadout.textContent = "—";
+        }
+
+        // Calibration method tabs
+        document.getElementById("cmethod-ref").className = "cmethod-btn tool-btn py-1.5 rounded-lg text-xs font-semibold " +
+          (state.calibMethod === "ref" ? "bg-[var(--card)] text-[var(--foreground)] shadow-sm" : "text-[var(--muted-foreground)]");
+        document.getElementById("cmethod-fov").className = "cmethod-btn tool-btn py-1.5 rounded-lg text-xs font-semibold " +
+          (state.calibMethod === "fov" ? "bg-[var(--card)] text-[var(--foreground)] shadow-sm" : "text-[var(--muted-foreground)]");
+        document.getElementById("calib-ref-panel").classList.toggle("hidden", state.calibMethod !== "ref");
+        document.getElementById("calib-fov-panel").classList.toggle("hidden", state.calibMethod !== "fov");
+
+        // Measurement log list
+        const allCount = state.measurements.length + state.tiltLogs.length;
+        measureCountEl.textContent = allCount;
+
+        measureListEl.innerHTML = "";
+        if (allCount === 0) {
+          measureListEl.innerHTML = `<p class="text-xs text-[var(--muted-foreground)] text-center py-5">لا توجد قياسات بعد. ارسم خطاً أو مساحة على الصورة للبدء.</p>`;
+          return;
+        }
+
+        state.measurements.forEach((m) => {
+          const isSel = m.id === state.selectedId;
+          const row = document.createElement("div");
+          row.className = `rounded-xl p-2.5 border transition-colors ${isSel ? "border-[var(--primary)] bg-[var(--primary)]/5" : "border-[var(--card-border)] bg-[var(--content)]"}`;
+
+          let primaryVal = "غير معاير";
+          let detail = "";
+          if (ppcm) {
+            if (m.type === "line") {
+              const cm = dist(m.p1, m.p2) / ppcm;
+              primaryVal = formatLength(cm);
+              const ang = Math.abs(Math.atan2(m.p2.y - m.p1.y, m.p2.x - m.p1.x) * 180 / Math.PI);
+              detail = (ang > 75 && ang < 105) ? "عمودي (ارتفاع)" : (ang < 15 || ang > 165) ? "أفقي (طول/عرض)" : `مائل ${Math.round(ang)}°`;
+            } else {
+              const wCm = Math.abs(m.p2.x - m.p1.x) / ppcm;
+              const hCm = Math.abs(m.p2.y - m.p1.y) / ppcm;
+              primaryVal = formatArea(wCm * hCm);
+              detail = `${formatLength(wCm)} × ${formatLength(hCm)}`;
+            }
+          }
+
+          row.innerHTML = `
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0 flex-1">
+                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${m.color}"></span>
+                <input type="text" data-rename="${m.id}" value="${m.label.replace(/"/g, "&quot;")}" class="bg-transparent text-xs font-semibold text-[var(--foreground)] focus:outline-none focus:underline min-w-0 flex-1" />
+              </div>
+              <span class="font-mono tabular-nums text-xs font-extrabold text-[var(--foreground)] shrink-0">${primaryVal}</span>
+              <button type="button" data-del="${m.id}" class="text-[var(--muted-foreground)] hover:text-[var(--error)] p-0.5 shrink-0" aria-label="حذف القياس">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              </button>
+            </div>
+            ${detail ? `<div class="text-xs text-[var(--muted-foreground)] mt-1 pr-4 tabular-nums">${detail}</div>` : ""}
+          `;
+          row.addEventListener("click", (ev) => {
+            if (ev.target.closest("button") || ev.target.closest("input")) return;
+            state.selectedId = m.id;
+            renderAll();
+            updateSidebar();
+          });
+          measureListEl.appendChild(row);
+        });
+
+        // Tilt measurements
+        state.tiltLogs.forEach((t) => {
+          const row = document.createElement("div");
+          row.className = "rounded-xl p-2.5 border border-[var(--card-border)] bg-[var(--content)]";
+          row.innerHTML = `
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0 flex-1">
+                <span class="w-2.5 h-2.5 rounded-full shrink-0 bg-amber-500"></span>
+                <span class="text-xs font-semibold truncate">${t.label}</span>
+              </div>
+              <span class="font-mono tabular-nums text-xs font-extrabold shrink-0">${formatLength(t.heightCm)}</span>
+              <button type="button" data-del-tilt="${t.id}" class="text-[var(--muted-foreground)] hover:text-[var(--error)] p-0.5 shrink-0" aria-label="حذف">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              </button>
+            </div>
+            <div class="text-xs text-[var(--muted-foreground)] mt-1 pr-4 tabular-nums">بزاوية الميل • مسافة ${t.distM.toFixed(1)} م</div>
+          `;
+          measureListEl.appendChild(row);
+        });
+
+        measureListEl.querySelectorAll("[data-rename]").forEach(inp => {
+          inp.addEventListener("change", () => {
+            const m = state.measurements.find(x => x.id === inp.dataset.rename);
+            if (m) { m.label = inp.value.trim() || "قياس"; renderAll(); }
+          });
+        });
+        measureListEl.querySelectorAll("[data-del]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            pushHistory();
+            state.measurements = state.measurements.filter(x => x.id !== btn.dataset.del);
+            if (state.selectedId === btn.dataset.del) state.selectedId = null;
+            renderAll();
+            updateSidebar();
+          });
+        });
+        measureListEl.querySelectorAll("[data-del-tilt]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            state.tiltLogs = state.tiltLogs.filter(x => x.id !== btn.dataset.delTilt);
+            updateSidebar();
+          });
+        });
+      }
+
+      function setMode(mode) {
+        state.mode = mode;
+        document.querySelectorAll(".mode-tab").forEach(btn => {
+          const active = btn.dataset.mode === mode;
+          btn.className = "mode-tab tool-btn px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap flex items-center gap-1.5 " +
+            (active ? "bg-[var(--primary)] text-[var(--primary-foreground)] shadow-sm" : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]");
+        });
+
+        const isTilt = mode === "tilt";
+        canvasWorkspace.classList.toggle("hidden", isTilt);
+        tiltWorkspace.classList.toggle("hidden", !isTilt);
+
+        if (mode === "demo") {
+          loadDemoScene();
+        } else if (mode === "camera") {
+          startCamera();
+        } else if (mode === "upload") {
+          stopCameraStream();
+          state.isLiveCamera = false;
+          cameraControls.classList.add("hidden");
+          cameraLevelBadge.classList.add("hidden");
+          cameraErrorOverlay.classList.add("hidden");
+          if (!state.img || state.isDemoImage) {
+            uploadOverlay.classList.remove("hidden");
+            setStatus("بانتظار رفع صورة", "bg-amber-400");
+          } else {
+            uploadOverlay.classList.add("hidden");
+            renderAll();
+          }
+        } else if (mode === "tilt") {
+          stopCameraStream();
+          updateTiltUI();
+        }
+      }
+
+      function setTool(tool) {
+        state.tool = tool;
+        document.querySelectorAll(".canvas-tool-btn").forEach(btn => {
+          const active = btn.dataset.tool === tool;
+          btn.className = "canvas-tool-btn tool-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap flex items-center gap-1.5 " +
+            (active ? "bg-[var(--primary)] text-[var(--primary-foreground)] shadow-sm" : "bg-[var(--content)] text-[var(--foreground)] border border-[var(--border)] hover:bg-[var(--background)]");
+        });
+        const hints = {
+          line: "انقر واسحب بين نقطتين لقياس الطول أو الارتفاع",
+          rect: "انقر واسحب زاويتين متقابلتين لقياس المساحة والعرض × الارتفاع",
+          calibrate: `ارسم خطاً على العنصر المرجعي (${formatLength(state.refLengthCm)}) لمعايرة المقياس`,
+          select: "اسحب الدوائر على الصورة لتعديل أماكن القياسات بدقة"
+        };
+        if (!state.isLiveCamera) stageHint.textContent = hints[tool];
+      }
+
+      // Tilt / Clinometer Mode
+      function updateTiltUI() {
+        const d = Math.max(0.2, parseFloat(state.tiltDistM) || 2.5);
+        const a1 = (state.tiltBottomDeg * Math.PI) / 180;
+        const a2 = (state.tiltTopDeg * Math.PI) / 180;
+        const hMeters = d * Math.abs(Math.tan(a2) - Math.tan(a1));
+        const hCm = hMeters * 100;
+
+        document.getElementById("tilt-dist-val").textContent = `${d.toFixed(2)} م`;
+        document.getElementById("tilt-bottom-val").textContent = `${state.tiltBottomDeg > 0 ? "+" : ""}${state.tiltBottomDeg.toFixed(1)}°`;
+        document.getElementById("tilt-top-val").textContent = `${state.tiltTopDeg > 0 ? "+" : ""}${state.tiltTopDeg.toFixed(1)}°`;
+        document.getElementById("tilt-result-main").textContent = formatLength(hCm);
+        document.getElementById("tilt-result-alt").textContent = state.unit === "m" ? `(${hCm.toFixed(0)} سم)` : `(${hMeters.toFixed(2)} م)`;
+
+        // Redraw theme-aware SVG diagram
+        const svg = document.getElementById("tilt-svg");
+        const fg = cssVar("--foreground", "#e2e8f0");
+        const muted = cssVar("--muted-foreground", "#94a3b8");
+        const primary = cssVar("--primary", "#3b82f6");
+        const success = cssVar("--success", "#10b981");
+        const warning = cssVar("--warning", "#f59e0b");
+        const border = cssVar("--border", "#334155");
+
+        const eyeX = 128;
+        const eyeY = 142;
+        const wallX = 420;
+        const pxDist = wallX - eyeX;
+
+        const maxScale = Math.max(
+          Math.abs(Math.tan(a1)) * pxDist,
+          Math.abs(Math.tan(a2)) * pxDist,
+          95
+        );
+        const k = Math.min(1, 92 / maxScale);
+        const yBottom = eyeY - Math.tan(a1) * pxDist * k;
+        const yTop = eyeY - Math.tan(a2) * pxDist * k;
+        const wallMinY = Math.min(yTop, yBottom);
+        const wallMaxY = Math.max(yTop, yBottom);
+
+        svg.innerHTML = `
+          <line x1="${eyeX}" y1="${eyeY}" x2="${wallX}" y2="${eyeY}" stroke="${border}" stroke-dasharray="5,5" stroke-width="1.5"/>
+          <text x="${(eyeX + wallX) / 2}" y="${eyeY - 8}" fill="${muted}" font-size="12" text-anchor="middle">المسافة D = ${d.toFixed(1)} م</text>
+
+          <!-- Measured Wall/Object -->
+          <rect x="${wallX}" y="${wallMinY}" width="16" height="${Math.max(4, wallMaxY - wallMinY)}" rx="3" fill="${primary}" fill-opacity="0.28" stroke="${primary}" stroke-width="2"/>
+          <line x1="${wallX + 28}" y1="${wallMinY}" x2="${wallX + 28}" y2="${wallMaxY}" stroke="${primary}" stroke-width="2"/>
+          <line x1="${wallX + 22}" y1="${wallMinY}" x2="${wallX + 34}" y2="${wallMinY}" stroke="${primary}" stroke-width="2"/>
+          <line x1="${wallX + 22}" y1="${wallMaxY}" x2="${wallX + 34}" y2="${wallMaxY}" stroke="${primary}" stroke-width="2"/>
+          <text x="${wallX + 82}" y="${(wallMinY + wallMaxY) / 2 + 5}" fill="${primary}" font-size="13" font-weight="700" text-anchor="middle" style="direction: rtl; unicode-bidi: isolate;">${formatLength(hCm)}</text>
+
+          <!-- Rays -->
+          <line x1="${eyeX}" y1="${eyeY}" x2="${wallX}" y2="${yBottom}" stroke="${warning}" stroke-width="2.2"/>
+          <line x1="${eyeX}" y1="${eyeY}" x2="${wallX}" y2="${yTop}" stroke="${success}" stroke-width="2.2"/>
+
+          <!-- Camera/Eye icon -->
+          <circle cx="${eyeX}" cy="${eyeY}" r="8" fill="${primary}"/>
+          <circle cx="${eyeX}" cy="${eyeY}" r="3" fill="#fff"/>
+          <text x="${eyeX - 50}" y="${eyeY + 5}" fill="${fg}" font-size="12" font-weight="700" text-anchor="middle" style="direction: rtl; unicode-bidi: isolate;">الكاميرا</text>
+
+          <!-- Angle labels -->
+          <text x="${eyeX + 82}" y="${eyeY + (yBottom > eyeY ? 46 : -30)}" fill="${warning}" font-size="12" font-weight="700" text-anchor="middle">θ₁ ${state.tiltBottomDeg.toFixed(0)}°</text>
+          <text x="${eyeX + 82}" y="${eyeY + (yTop < eyeY ? -32 : 46)}" fill="${success}" font-size="12" font-weight="700" text-anchor="middle">θ₂ ${state.tiltTopDeg > 0 ? "+" : ""}${state.tiltTopDeg.toFixed(0)}°</text>
+
+          <!-- Ground floor line -->
+          <line x1="40" y1="${Math.max(228, wallMaxY + 2)}" x2="530" y2="${Math.max(228, wallMaxY + 2)}" stroke="${border}" stroke-width="1.5"/>
+        `;
+      }
+
+      // Device Orientation Listener (for camera level & clinometer)
+      async function enableOrientationSensor() {
+        if (typeof DeviceOrientationEvent === "undefined") {
+          showToast("جهازك لا يحتوي على حساس زاوية الميل");
+          return;
+        }
+        try {
+          if (typeof DeviceOrientationEvent.requestPermission === "function") {
+            const res = await DeviceOrientationEvent.requestPermission();
+            if (res !== "granted") { showToast("تم رفض إذن الحساس"); return; }
+          }
+          if (!state.sensorActive) {
+            state.sensorActive = true;
+            window.addEventListener("deviceorientation", (ev) => {
+              if (ev.beta == null) return;
+              // When holding phone upright facing wall: beta=90° -> pitch=0°
+              const pitch = Math.max(-80, Math.min(80, ev.beta - 90));
+              state.currentPitchDeg = pitch;
+              const absP = Math.abs(pitch);
+              levelText.textContent = absP < 4 ? `مستوى مثالي (${pitch.toFixed(0)}°)` : `ميل ${pitch.toFixed(0)}°`;
+              levelIndicator.className = "w-2 h-2 rounded-full " + (absP < 4 ? "bg-emerald-400" : absP < 12 ? "bg-amber-400" : "bg-red-400");
+            });
+            document.getElementById("tilt-sensor-label").textContent = "الحساس نشط ✓";
+            showToast("تم تفعيل حساس التوازن وزاوية الميل");
+          }
+        } catch (err) {
+          showToast("تعذّر تفعيل حساس الجهاز");
+        }
+      }
+
+      // Export annotated PNG
+      function exportAnnotatedPNG() {
+        const src = (state.isLiveCamera && !state.frozenFrame) ? video : state.img;
+        if (!src) { showToast("لا توجد صورة للتصدير"); return; }
+        const out = document.createElement("canvas");
+        out.width = state.imgW;
+        out.height = state.imgH;
+        const oc = out.getContext("2d");
+        oc.drawImage(src, 0, 0, state.imgW, state.imgH);
+        const sf = Math.max(1, state.imgW / 900);
+        renderOverlaysOnContext(oc, (p) => p, sf, false);
+
+        // Footer watermark bar
+        const barH = 38 * sf;
+        oc.fillStyle = "rgba(15,23,42,0.78)";
+        oc.fillRect(0, state.imgH - barH, state.imgW, barH);
+        oc.fillStyle = "#ffffff";
+        oc.font = `600 ${14 * sf}px system-ui, 'Noto Sans Arabic', sans-serif`;
+        oc.textAlign = "right";
+        oc.textBaseline = "middle";
+        const scaleTxt = getPixelsPerCm() ? `المعايرة: ${state.calibMethod === "ref" ? formatLength(state.refLengthCm) : `مسافة ${state.fovDistanceM} م`}` : "غير معاير";
+        oc.fillText(`مقياس الكاميرا  •  ${scaleTxt}  •  عدد القياسات: ${state.measurements.length}`, state.imgW - 18 * sf, state.imgH - barH / 2);
+
+        const a = document.createElement("a");
+        a.download = `measurement-${Date.now()}.png`;
+        a.href = out.toDataURL("image/png");
+        a.click();
+        showToast("تم حفظ الصورة بالقياسات");
+      }
+
+      function copySummary() {
+        const ppcm = getPixelsPerCm();
+        const lines = ["📏 تقرير القياسات (مقياس الكاميرا)"];
+        lines.push(`طريقة المعايرة: ${state.calibMethod === "ref" ? `عنصر مرجعي (${formatLength(state.refLengthCm)})` : `المسافة (${state.fovDistanceM} م) وزاوية ${state.fovDeg}°`}`);
+        lines.push("————————————");
+        state.measurements.forEach((m, i) => {
+          if (!ppcm) {
+            lines.push(`${i + 1}. ${m.label}: غير معاير`);
+          } else if (m.type === "line") {
+            lines.push(`${i + 1}. ${m.label}: ${formatLength(dist(m.p1, m.p2) / ppcm)}`);
+          } else {
+            const w = Math.abs(m.p2.x - m.p1.x) / ppcm;
+            const h = Math.abs(m.p2.y - m.p1.y) / ppcm;
+            lines.push(`${i + 1}. ${m.label}: ${formatArea(w * h)} (${formatLength(w)} × ${formatLength(h)})`);
+          }
+        });
+        state.tiltLogs.forEach((t) => {
+          lines.push(`• ${t.label} (زاوية الميل): ${formatLength(t.heightCm)}`);
+        });
+        const text = lines.join("\n");
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => showToast("تم نسخ التقرير")).catch(() => showToast("تم تجهيز التقرير"));
+        } else {
+          showToast("المتصفح لا يدعم النسخ التلقائي");
+        }
+      }
+
+      // Wire events
+      document.querySelectorAll(".mode-tab").forEach(btn => btn.addEventListener("click", () => setMode(btn.dataset.mode)));
+      document.querySelectorAll(".canvas-tool-btn").forEach(btn => btn.addEventListener("click", () => setTool(btn.dataset.tool)));
+
+      btnSnap.addEventListener("click", () => {
+        state.snap90 = !state.snap90;
+        btnSnap.className = "tool-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap flex items-center gap-1 border " +
+          (state.snap90 ? "bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]" : "border-[var(--border)] bg-[var(--content)] text-[var(--foreground)]");
+        showToast(state.snap90 ? "تم تفعيل المحاذاة العمودية/الأفقية 90°" : "تم إلغاء المحاذاة 90°");
+      });
+
+      btnUndo.addEventListener("click", undo);
+      document.getElementById("btn-zoom-in").addEventListener("click", () => { state.zoom = Math.min(5, state.zoom * 1.25); renderAll(); });
+      document.getElementById("btn-zoom-out").addEventListener("click", () => { state.zoom = Math.max(1, state.zoom / 1.25); if (state.zoom === 1) { state.panX = 0; state.panY = 0; } renderAll(); });
+      document.getElementById("btn-zoom-reset").addEventListener("click", () => { state.zoom = 1; state.panX = 0; state.panY = 0; renderAll(); });
+
+      unitSelect.addEventListener("change", () => { state.unit = unitSelect.value; renderAll(); updateSidebar(); updateTiltUI(); });
+
+      // Calibration controls
+      document.getElementById("cmethod-ref").addEventListener("click", () => { state.calibMethod = "ref"; updateSidebar(); renderAll(); });
+      document.getElementById("cmethod-fov").addEventListener("click", () => { state.calibMethod = "fov"; updateSidebar(); renderAll(); });
+
+      refPreset.addEventListener("change", () => {
+        if (refPreset.value !== "custom") {
+          state.refLengthCm = parseFloat(refPreset.value);
+          refLengthInput.value = refPreset.value;
+          updateSidebar();
+          renderAll();
+        } else {
+          refLengthInput.focus();
+        }
+      });
+      refLengthInput.addEventListener("input", () => {
+        const v = parseFloat(refLengthInput.value);
+        if (v > 0) {
+          state.refLengthCm = v;
+          refPreset.value = "custom";
+          updateSidebar();
+          renderAll();
+        }
+      });
+      document.getElementById("btn-start-calib").addEventListener("click", () => {
+        state.calibMethod = "ref";
+        setTool("calibrate");
+        updateSidebar();
+        showToast("اسحب خطاً على طرفي العنصر المرجعي");
+      });
+
+      const fovDist = document.getElementById("fov-distance");
+      const fovAngle = document.getElementById("fov-angle");
+      fovDist.addEventListener("input", () => {
+        state.fovDistanceM = parseFloat(fovDist.value);
+        document.getElementById("fov-distance-val").textContent = `${state.fovDistanceM.toFixed(1)} م`;
+        updateSidebar(); renderAll();
+      });
+      fovAngle.addEventListener("input", () => {
+        state.fovDeg = parseFloat(fovAngle.value);
+        document.getElementById("fov-angle-val").textContent = `${state.fovDeg}°`;
+        updateSidebar(); renderAll();
+      });
+      document.querySelectorAll(".fov-preset").forEach(btn => btn.addEventListener("click", () => {
+        state.fovDeg = parseFloat(btn.dataset.fov);
+        fovAngle.value = btn.dataset.fov;
+        document.getElementById("fov-angle-val").textContent = `${state.fovDeg}°`;
+        updateSidebar(); renderAll();
+      }));
+
+      // Label preset chips
+      document.querySelectorAll(".label-chip").forEach(chip => {
+        chip.addEventListener("click", () => {
+          state.nextLabel = chip.dataset.label;
+          activeLabelPill.textContent = state.nextLabel;
+          document.querySelectorAll(".label-chip").forEach(c => {
+            c.className = "label-chip px-2.5 py-1 rounded-full text-xs border " +
+              (c.dataset.label === state.nextLabel
+                ? "border-[var(--primary)] bg-[var(--primary)]/15 text-[var(--primary)] font-semibold"
+                : "border-[var(--border)] bg-[var(--content)]");
+          });
+        });
+      });
+
+      // Camera buttons
+      document.getElementById("btn-cam-capture").addEventListener("click", captureCameraFrame);
+      document.getElementById("btn-cam-resume").addEventListener("click", resumeCamera);
+      document.getElementById("btn-cam-switch").addEventListener("click", () => {
+        state.facingMode = state.facingMode === "environment" ? "user" : "environment";
+        startCamera();
+      });
+      document.getElementById("btn-cam-torch").addEventListener("click", async () => {
+        if (!state.stream) return;
+        const track = state.stream.getVideoTracks()[0];
+        if (!track || !state.torchSupported) return;
+        state.torchOn = !state.torchOn;
+        try { await track.applyConstraints({ advanced: [{ torch: state.torchOn }] }); } catch (_) {}
+      });
+      document.getElementById("btn-cam-sensors").addEventListener("click", enableOrientationSensor);
+      document.getElementById("btn-retry-cam").addEventListener("click", startCamera);
+      document.getElementById("btn-err-upload").addEventListener("click", () => setMode("upload"));
+      document.getElementById("btn-err-demo").addEventListener("click", () => setMode("demo"));
+
+      // Upload buttons & Drag-and-drop
+      document.getElementById("btn-trigger-upload").addEventListener("click", () => photoInput.click());
+      document.getElementById("btn-new-photo").addEventListener("click", () => photoInput.click());
+      document.getElementById("btn-upload-back-demo").addEventListener("click", () => setMode("demo"));
+      photoInput.addEventListener("change", () => {
+        if (photoInput.files && photoInput.files[0]) {
+          state.mode = "upload";
+          setMode("upload");
+          loadUploadedFile(photoInput.files[0]);
+        }
+        photoInput.value = "";
+      });
+      stageWrapper.addEventListener("dragover", (e) => { e.preventDefault(); });
+      stageWrapper.addEventListener("drop", (e) => {
+        e.preventDefault();
+        if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+          state.mode = "upload";
+          setMode("upload");
+          loadUploadedFile(e.dataTransfer.files[0]);
+        }
+      });
+
+      // Exports & Clear
+      document.getElementById("btn-export-png").addEventListener("click", exportAnnotatedPNG);
+      document.getElementById("btn-copy-summary").addEventListener("click", copySummary);
+      document.getElementById("btn-clear-all").addEventListener("click", () => {
+        if (!state.measurements.length && !state.tiltLogs.length) return;
+        pushHistory();
+        state.measurements = [];
+        state.tiltLogs = [];
+        state.selectedId = null;
+        renderAll();
+        updateSidebar();
+        showToast("تم مسح جميع القياسات");
+      });
+
+      // Tilt mode listeners
+      document.getElementById("btn-tilt-sensor").addEventListener("click", enableOrientationSensor);
+      const tiltDistInp = document.getElementById("tilt-dist");
+      const tiltDistRange = document.getElementById("tilt-dist-range");
+      const tiltBottom = document.getElementById("tilt-bottom");
+      const tiltTop = document.getElementById("tilt-top");
+
+      tiltDistInp.addEventListener("input", () => { state.tiltDistM = parseFloat(tiltDistInp.value) || 2.5; tiltDistRange.value = Math.min(15, Math.max(0.5, state.tiltDistM)); updateTiltUI(); });
+      tiltDistRange.addEventListener("input", () => { state.tiltDistM = parseFloat(tiltDistRange.value); tiltDistInp.value = state.tiltDistM; updateTiltUI(); });
+      tiltBottom.addEventListener("input", () => { state.tiltBottomDeg = parseFloat(tiltBottom.value); updateTiltUI(); });
+      tiltTop.addEventListener("input", () => { state.tiltTopDeg = parseFloat(tiltTop.value); updateTiltUI(); });
+
+      document.getElementById("btn-lock-bottom").addEventListener("click", () => {
+        if (!state.sensorActive) { showToast("فعّل حساس الهاتف أولاً أو اسحب الشريط يدوياً"); return; }
+        state.tiltBottomDeg = state.currentPitchDeg;
+        tiltBottom.value = state.tiltBottomDeg;
+        updateTiltUI();
+        showToast(`تم تثبيت زاوية القاعدة: ${state.tiltBottomDeg.toFixed(1)}°`);
+      });
+      document.getElementById("btn-lock-top").addEventListener("click", () => {
+        if (!state.sensorActive) { showToast("فعّل حساس الهاتف أولاً أو اسحب الشريط يدوياً"); return; }
+        state.tiltTopDeg = state.currentPitchDeg;
+        tiltTop.value = state.tiltTopDeg;
+        updateTiltUI();
+        showToast(`تم تثبيت زاوية القمة: ${state.tiltTopDeg.toFixed(1)}°`);
+      });
+      document.getElementById("btn-tilt-save").addEventListener("click", () => {
+        const d = state.tiltDistM;
+        const hCm = d * 100 * Math.abs(Math.tan(state.tiltTopDeg * Math.PI / 180) - Math.tan(state.tiltBottomDeg * Math.PI / 180));
+        const label = document.getElementById("tilt-save-label").value.trim() || "ارتفاع بالزاوية";
+        state.tiltLogs.push({ id: "t-" + Date.now(), label, heightCm: hCm, distM: d });
+        updateSidebar();
+        showToast(`تمت إضافة (${label}) إلى السجل`);
+      });
+
+      // Check WebXR AR support
+      if (navigator.xr && typeof navigator.xr.isSessionSupported === "function") {
+        navigator.xr.isSessionSupported("immersive-ar").then(ok => {
+          if (ok) {
+            webxrChip.textContent = "يدعم جهازك WebXR AR";
+            webxrNote.textContent = "ملاحظة: متصفحك يدعم الواقع المعزز WebXR عند فتح الملف عبر HTTPS.";
+            webxrNote.classList.remove("hidden");
+          }
+        }).catch(() => {});
+      }
+
+      // Keyboard shortcut: Ctrl/Cmd+Z undo
+      window.addEventListener("keydown", (e) => {
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") { e.preventDefault(); undo(); }
+      });
+
+      // Responsive resize & live theme switch
+      let resizeT = null;
+      window.addEventListener("resize", () => {
+        clearTimeout(resizeT);
+        resizeT = setTimeout(() => { computeBaseTransform(); renderAll(); }, 80);
+      });
+      window.addEventListener("themechange", () => { renderAll(); updateTiltUI(); });
+
+      // Initialize
+      setTool("line");
+      setMode("demo");
+      updateTiltUI();
+      // Highlight default label chip
+      document.querySelector(`.label-chip[data-label="${state.nextLabel}"]`)?.click();
+    })();
+  </script>
+
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>

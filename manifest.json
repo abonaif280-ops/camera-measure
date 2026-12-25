@@ -1,0 +1,20 @@
+{
+  "name": "مقياس الكاميرا — AR Measure",
+  "short_name": "مقياس الكاميرا",
+  "description": "تطبيق عربي لقياس ارتفاع الأبواب والحوائط وأطوال الطاولات والأثاث عبر الكاميرا بدقة عالية.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0b1120",
+  "theme_color": "#d97706",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='40' fill='%23d97706'/%3E%3Cpath d='M150 58 58 150l-16-16 92-92z' fill='none' stroke='%23ffffff' stroke-width='12' stroke-linejoin='round'/%3E%3Cpath d='m116 64 14 14M96 84l14 14M76 104l14 14' stroke='%23ffffff' stroke-width='10' stroke-linecap='round'/%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

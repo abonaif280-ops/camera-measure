@@ -109,6 +109,22 @@
     @media (max-width: 1023px) {
       .mob-panel-hidden { display: none !important; }
     }
+    .stage-fullscreen {
+      position: fixed !important;
+      inset: 0 !important;
+      z-index: 60 !important;
+      width: 100vw !important;
+      height: 100dvh !important;
+      max-height: none !important;
+      min-height: 0 !important;
+      margin: 0 !important;
+      border-radius: 0 !important;
+      border: 0 !important;
+      background: #000000 !important;
+    }
+    .stage-fullscreen #btn-fullscreen-close { display: flex !important; }
+    .stage-fullscreen #btn-fullscreen-open { display: none !important; }
+    .stage-fullscreen #fs-toolbar { display: flex !important; }
   </style>
 </head>
 <body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
@@ -172,21 +188,7 @@
         <!-- Standard Canvas Mode (Demo / Camera / Upload) -->
         <div id="canvas-workspace" class="flex flex-col gap-2 min-w-0">
 
-          <!-- Compact 3-Step Visual Guide -->
-          <div id="steps-guide" class="grid grid-cols-3 gap-1.5 text-[11px] sm:text-xs">
-            <div id="step-chip-1" class="step-chip rounded-xl px-2 py-1.5 border border-[var(--card-border)] bg-[var(--card)] flex items-center justify-center gap-1 text-center font-semibold leading-tight">
-              <span class="step-num w-4 h-4 rounded-full text-[10px] font-bold flex items-center justify-center shrink-0 bg-[var(--content)] border border-[var(--border)]">1</span>
-              <span class="truncate">صوّر وثبّت</span>
-            </div>
-            <div id="step-chip-2" class="step-chip rounded-xl px-2 py-1.5 border border-[var(--card-border)] bg-[var(--card)] flex items-center justify-center gap-1 text-center font-semibold leading-tight">
-              <span class="step-num w-4 h-4 rounded-full text-[10px] font-bold flex items-center justify-center shrink-0 bg-[var(--content)] border border-[var(--border)]">2</span>
-              <span class="truncate">اختر البُعد</span>
-            </div>
-            <div id="step-chip-3" class="step-chip rounded-xl px-2 py-1.5 border border-[var(--card-border)] bg-[var(--card)] flex items-center justify-center gap-1 text-center font-semibold leading-tight">
-              <span class="step-num w-4 h-4 rounded-full text-[10px] font-bold flex items-center justify-center shrink-0 bg-[var(--content)] border border-[var(--border)]">3</span>
-              <span class="truncate">اسحب وقِس</span>
-            </div>
-          </div>
+
 
           <!-- Canvas Toolbar (single horizontal thumb strip on mobile) -->
           <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-1.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar shadow-sm">
@@ -232,7 +234,7 @@
           </div>
 
           <!-- Interactive Canvas Container -->
-          <div id="stage-wrapper" class="canvas-stage relative rounded-2xl border border-[var(--border)] overflow-hidden shadow-sm min-h-[290px] sm:min-h-[460px] flex items-center justify-center">
+          <div id="stage-wrapper" class="canvas-stage relative -mx-2.5 sm:mx-0 rounded-none sm:rounded-2xl border-y sm:border border-[var(--border)] overflow-hidden shadow-sm flex items-center justify-center bg-black/5">
             <!-- Hidden video source for live camera -->
             <video id="camera-video" autoplay playsinline muted class="hidden"></video>
             <!-- Hidden file input -->
@@ -242,9 +244,29 @@
             <canvas id="measure-canvas" draggable="false" class="w-full h-full select-none"></canvas>
 
             <!-- Status Chip (top right inside stage) -->
-            <div id="stage-status" class="pointer-events-none absolute top-3 right-3 z-10 flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-black/65 text-white backdrop-blur-sm border border-white/15">
-              <span id="status-dot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
-              <span id="status-text" class="truncate max-w-[70vw] sm:max-w-none">مشهد تجريبي — معاير على الباب (210 سم)</span>
+            <div id="stage-status" class="pointer-events-none absolute top-2.5 right-2.5 z-10 flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-semibold bg-black/60 text-white backdrop-blur-sm border border-white/15 max-w-[68%]">
+              <span id="status-dot" class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+              <span id="status-text" class="truncate">مشهد تجريبي — معاير على الباب (210 سم)</span>
+            </div>
+
+            <!-- Fullscreen Toggle Button (top left inside stage) -->
+            <button id="btn-fullscreen-open" type="button" class="tool-btn absolute top-2.5 left-2.5 z-20 px-2.5 py-1.5 rounded-full bg-black/60 hover:bg-black/80 text-white backdrop-blur-sm border border-white/20 text-[11px] font-bold flex items-center gap-1" aria-label="ملء الشاشة">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+              <span>ملء الشاشة</span>
+            </button>
+            <button id="btn-fullscreen-close" type="button" class="hidden tool-btn absolute top-3 left-3 z-30 px-3 py-1.5 rounded-full bg-black/75 text-white backdrop-blur-md border border-white/25 text-xs font-bold items-center gap-1.5" style="top: max(0.75rem, env(safe-area-inset-top));" aria-label="خروج من ملء الشاشة">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              <span>إغلاق</span>
+            </button>
+
+            <!-- Floating Mini Toolbar (shown only in Fullscreen mode) -->
+            <div id="fs-toolbar" class="hidden absolute bottom-3 left-1/2 -translate-x-1/2 z-30 items-center gap-1.5 bg-black/75 backdrop-blur-md p-1.5 rounded-full border border-white/20 max-w-[95vw]" style="bottom: max(0.75rem, env(safe-area-inset-bottom));">
+              <button type="button" data-fstool="line" class="fs-tool-btn tool-btn px-3 py-1.5 rounded-full text-xs font-bold bg-amber-500 text-neutral-950 whitespace-nowrap">طول</button>
+              <button type="button" data-fstool="rect" class="fs-tool-btn tool-btn px-3 py-1.5 rounded-full text-xs font-bold bg-white/15 text-white whitespace-nowrap">مساحة</button>
+              <button type="button" data-fstool="select" class="fs-tool-btn tool-btn px-3 py-1.5 rounded-full text-xs font-bold bg-white/15 text-white whitespace-nowrap">تحريك</button>
+              <button id="fs-btn-snap" type="button" class="tool-btn px-2.5 py-1.5 rounded-full text-xs font-bold bg-white/15 text-white whitespace-nowrap">90°</button>
+              <button id="fs-btn-undo" type="button" class="tool-btn px-2.5 py-1.5 rounded-full text-xs font-bold bg-white/15 text-white whitespace-nowrap">تراجع</button>
+              <button id="fs-btn-save" type="button" class="tool-btn px-3 py-1.5 rounded-full text-xs font-bold bg-emerald-500 text-neutral-950 whitespace-nowrap">حفظ</button>
             </div>
 
 
@@ -256,7 +278,7 @@
             </div>
 
             <!-- Camera Action Bar (only shown in camera mode) -->
-            <div id="camera-controls" class="hidden absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 bg-black/75 backdrop-blur-md p-1.5 rounded-full border border-white/20 max-w-[95%]">
+            <div id="camera-controls" class="hidden absolute bottom-2.5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 bg-black/75 backdrop-blur-md p-1.5 rounded-full border border-white/20 max-w-[95%]">
               <button id="btn-cam-capture" type="button" class="tool-btn px-4 py-2 rounded-full bg-amber-500 hover:bg-amber-400 text-neutral-950 text-xs font-bold flex items-center gap-1.5">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>
                 <span id="capture-label">التقاط وتثبيت</span>
@@ -327,6 +349,22 @@
           <!-- Non-overlapping Live Hint Bar -->
           <div id="stage-hint" class="px-3.5 py-2 rounded-xl bg-[var(--card)] border border-[var(--card-border)] text-xs text-[var(--muted-foreground)] flex items-center gap-2">
             اسحب خطاً بإصبعك فوق الشيء مباشرة ليظهر لك الطول فوراً
+          </div>
+
+          <!-- Compact 3-Step Visual Guide -->
+          <div id="steps-guide" class="grid grid-cols-3 gap-1.5 text-[11px] sm:text-xs">
+            <div id="step-chip-1" class="step-chip rounded-xl px-2 py-1.5 border border-[var(--card-border)] bg-[var(--card)] flex items-center justify-center gap-1 text-center font-semibold leading-tight">
+              <span class="step-num w-4 h-4 rounded-full text-[10px] font-bold flex items-center justify-center shrink-0 bg-[var(--content)] border border-[var(--border)]">1</span>
+              <span class="truncate">صوّر وثبّت</span>
+            </div>
+            <div id="step-chip-2" class="step-chip rounded-xl px-2 py-1.5 border border-[var(--card-border)] bg-[var(--card)] flex items-center justify-center gap-1 text-center font-semibold leading-tight">
+              <span class="step-num w-4 h-4 rounded-full text-[10px] font-bold flex items-center justify-center shrink-0 bg-[var(--content)] border border-[var(--border)]">2</span>
+              <span class="truncate">اختر البُعد</span>
+            </div>
+            <div id="step-chip-3" class="step-chip rounded-xl px-2 py-1.5 border border-[var(--card-border)] bg-[var(--card)] flex items-center justify-center gap-1 text-center font-semibold leading-tight">
+              <span class="step-num w-4 h-4 rounded-full text-[10px] font-bold flex items-center justify-center shrink-0 bg-[var(--content)] border border-[var(--border)]">3</span>
+              <span class="truncate">اسحب وقِس</span>
+            </div>
           </div>
 
           <!-- Action Bar under Canvas -->
@@ -791,12 +829,23 @@
       }
 
       // Coordinate transforms
+      let isFullscreen = false;
       function computeBaseTransform() {
-        const w = stageWrapper.clientWidth || 720;
-        const isNarrow = window.innerWidth < 640;
-        const maxH = isNarrow ? Math.round(window.innerHeight * 0.50) : 560;
-        const minH = isNarrow ? 270 : 360;
-        const h = Math.max(minH, Math.min(maxH, Math.round(w * (state.imgH / state.imgW || 9 / 16))));
+        const isFs = isFullscreen;
+        const w = isFs ? window.innerWidth : (stageWrapper.clientWidth || window.innerWidth);
+        const aspect = (state.imgH && state.imgW) ? (state.imgH / state.imgW) : (4 / 3);
+        let h;
+        if (isFs) {
+          h = window.innerHeight;
+        } else if (window.innerWidth < 640) {
+          // On mobile: hug the real photo aspect ratio edge-to-edge (no wasted grey bars!),
+          // and let live camera/portrait shots stretch generously up to 66% of the viewport height.
+          const maxH = Math.round(window.innerHeight * 0.66);
+          const minH = (state.isLiveCamera && !state.frozenFrame) ? Math.round(window.innerHeight * 0.58) : 210;
+          h = Math.max(minH, Math.min(maxH, Math.round(w * aspect)));
+        } else {
+          h = Math.max(380, Math.min(600, Math.round(w * aspect)));
+        }
         state.canvasW = w;
         state.canvasH = h;
         state.dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -1824,6 +1873,7 @@
           select: "اسحب الدوائر على الصورة لتعديل أماكن القياسات بدقة"
         };
         if (!state.isLiveCamera) stageHint.textContent = hints[tool];
+        if (typeof syncFsToolbar === "function") syncFsToolbar();
       }
 
       // Tilt / Clinometer Mode
@@ -2301,6 +2351,32 @@
       canvas.addEventListener("touchend", () => { if (pinchStartDist > 0) { pinchStartDist = 0; } }, { passive: true });
 
       setMobTab("calib");
+      // Fullscreen toggle (lets image/camera fill 100% of phone screen for maximum clarity)
+      function setFullscreen(on) {
+        isFullscreen = on;
+        stageWrapper.classList.toggle("stage-fullscreen", on);
+        document.body.style.overflow = on ? "hidden" : "";
+        document.getElementById("camera-controls").style.bottom = on ? "calc(4.5rem + env(safe-area-inset-bottom))" : "";
+        syncFsToolbar();
+        setTimeout(() => { computeBaseTransform(); renderAll(); }, 30);
+      }
+      function syncFsToolbar() {
+        document.querySelectorAll(".fs-tool-btn").forEach(btn => {
+          const active = btn.dataset.fstool === state.tool;
+          btn.className = "fs-tool-btn tool-btn px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap " +
+            (active ? "bg-amber-500 text-neutral-950" : "bg-white/15 text-white");
+        });
+        const fsSnap = document.getElementById("fs-btn-snap");
+        if (fsSnap) fsSnap.className = "tool-btn px-2.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap " +
+          (state.snap90 ? "bg-amber-500 text-neutral-950" : "bg-white/15 text-white");
+      }
+      document.getElementById("btn-fullscreen-open")?.addEventListener("click", () => setFullscreen(true));
+      document.getElementById("btn-fullscreen-close")?.addEventListener("click", () => setFullscreen(false));
+      document.querySelectorAll(".fs-tool-btn").forEach(btn => btn.addEventListener("click", () => { setTool(btn.dataset.fstool); syncFsToolbar(); }));
+      document.getElementById("fs-btn-snap")?.addEventListener("click", () => { btnSnap.click(); syncFsToolbar(); });
+      document.getElementById("fs-btn-undo")?.addEventListener("click", () => undo());
+      document.getElementById("fs-btn-save")?.addEventListener("click", () => { setFullscreen(false); exportAnnotatedPNG(); });
+
       // Initialize
       setTool("line");
       setMode("demo");

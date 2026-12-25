@@ -554,9 +554,10 @@
         <div id="panel-labels" data-mobpanel="list" class="mob-panel bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3.5 space-y-2.5 shadow-sm">
           <div class="flex items-center justify-between">
             <h2 class="text-sm font-bold">تسمية القياس القادم</h2>
-            <span id="active-label-pill" class="text-xs font-semibold text-[var(--primary)]">ارتفاع طاولة</span>
+            <span id="active-label-pill" class="text-xs font-semibold text-[var(--primary)]">تلقائي</span>
           </div>
           <div id="label-chips" class="flex flex-wrap gap-1.5">
+            <button type="button" data-label="" class="label-chip px-2.5 py-1 rounded-full text-xs border border-[var(--border)] bg-[var(--content)]">تلقائي</button>
             <button type="button" data-label="طول حائط" class="label-chip px-2.5 py-1 rounded-full text-xs border border-[var(--border)] bg-[var(--content)]">طول حائط</button>
             <button type="button" data-label="ارتفاع حائط" class="label-chip px-2.5 py-1 rounded-full text-xs border border-[var(--border)] bg-[var(--content)]">ارتفاع حائط</button>
             <button type="button" data-label="ارتفاع باب" class="label-chip px-2.5 py-1 rounded-full text-xs border border-[var(--border)] bg-[var(--content)]">ارتفاع باب</button>
@@ -680,7 +681,7 @@
         tool: "line",         // line | rect | calibrate | select
         unit: "cm",           // cm | m | mm | in
         snap90: false,
-        nextLabel: "ارتفاع طاولة",
+        nextLabel: "",
 
         // Calibration
         calibMethod: "ref",   // ref | fov
@@ -1609,7 +1610,18 @@
             state.measurements.push({
               id,
               type: d.type,
-              label: d.type === "rect" ? `مساحة ${state.measurements.length + 1}` : state.nextLabel,
+              label: (() => {
+                if (d.type === "rect") return `مساحة ${state.measurements.filter(x => x.type === "rect").length + 1}`;
+                if (state.nextLabel) return state.nextLabel;
+                const ang = Math.abs(Math.atan2(d.p2.y - d.p1.y, d.p2.x - d.p1.x) * 180 / Math.PI);
+                if (ang > 70 && ang < 110) {
+                  return `ارتفاع ${state.measurements.filter(x => x.label.startsWith("ارتفاع")).length + 1}`;
+                }
+                if (ang < 20 || ang > 160) {
+                  return `طول ${state.measurements.filter(x => x.label.startsWith("طول")).length + 1}`;
+                }
+                return `قياس ${state.measurements.length + 1}`;
+              })(),
               color,
               p1: d.p1,
               p2: d.p2
@@ -2173,7 +2185,7 @@
       document.querySelectorAll(".label-chip").forEach(chip => {
         chip.addEventListener("click", () => {
           state.nextLabel = chip.dataset.label;
-          activeLabelPill.textContent = state.nextLabel;
+          activeLabelPill.textContent = state.nextLabel || "تلقائي";
           document.querySelectorAll(".label-chip").forEach(c => {
             c.className = "label-chip px-2.5 py-1 rounded-full text-xs border " +
               (c.dataset.label === state.nextLabel
